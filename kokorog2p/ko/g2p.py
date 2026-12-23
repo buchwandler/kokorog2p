@@ -9,6 +9,7 @@ Copyright 2025 kokorog2p contributors
 Licensed under the Apache License, Version 2.0
 """
 
+import warnings
 from collections.abc import Sequence
 from typing import Literal
 
@@ -44,6 +45,7 @@ class KoreanG2P(G2PBase):
         use_spacy: bool = False,
         spacy_model: str = "ko_core_news_sm",
         use_dict: bool | None = None,
+        use_mecab: bool | None = None,
         morphology: Literal["auto", "required", "off"] = "auto",
         morphology_backend: str = "auto",
         descriptive: bool = False,
@@ -68,8 +70,10 @@ class KoreanG2P(G2PBase):
             use_spacy: Reserved for API consistency. Korean uses g2pK backend
                 for tokenization and phonemization.
             spacy_model: Reserved for API consistency when use_spacy is enabled.
-            use_dict: Whether to use MeCab dictionary for POS tagging.
-                Defaults to True. If False, skips MeCab annotation.
+            use_dict: Deprecated compatibility flag. Use morphology="off" to disable
+                POS analysis or morphology="auto" to allow an optional backend.
+            use_mecab: Deprecated compatibility flag. True maps to required morphology;
+                False maps to morphology off.
             group_vowels: If True, merge similar vowels (e.g., ㅐ->ㅔ).
                 Defaults to False.
             to_syl: If True, compose jamo back to syllables.
@@ -89,8 +93,26 @@ class KoreanG2P(G2PBase):
             raise ValueError("output must be 'model', 'jamo', or 'ipa'")
         if model_profile != "kokoro-1.0":
             raise ValueError("Only the 'kokoro-1.0' Korean model profile is supported")
+        if use_dict is not None:
+            warnings.warn(
+                "use_dict is deprecated; use the morphology option instead",
+                DeprecationWarning,
+                stacklevel=2,
+            )
         if use_dict is False:
             morphology = "off"
+        if use_mecab is not None:
+            warnings.warn(
+                "use_mecab is deprecated; use morphology='required' or 'off' instead",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+            requested_morphology = "required" if use_mecab else "off"
+            if morphology not in ("auto", requested_morphology):
+                raise ValueError(
+                    "use_mecab conflicts with the explicit morphology option"
+                )
+            morphology = requested_morphology
 
         self.morphology = morphology
         self.morphology_backend = morphology_backend

@@ -33,5 +33,6 @@
       "source": "12시 12분",
       "expected_jamo": "열두시 십이분"
     }
-  ]
+  ],
+  "intentional_divergences": []
 }

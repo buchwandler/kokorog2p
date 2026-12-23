@@ -6,6 +6,9 @@ import re
 import warnings
 
 from jamo import h2j
+from .data.idioms import IDIOMS
+from .english import convert_eng
+from .numerals import convert_num
 
 from .regular import link1, link2, link4
 from .special import (
@@ -47,6 +50,35 @@ class G2p:
             morphology=morphology, morphology_backend=morphology_backend
         )
         self.table = parse_table()
+        self.idioms_list = IDIOMS
+        self._cmu = None
+
+    def idioms(self, string):
+        out = string
+        for pattern, replacement in self.idioms_list:
+            out = re.sub(pattern, replacement, out)
+        return out
+
+    @property
+    def cmu(self):
+        """Load CMUdict on first English conversion without downloading it."""
+        if self._cmu is None:
+            try:
+                from nltk.corpus import cmudict
+            except ImportError as exc:
+                raise LookupError(
+                    "NLTK CMUdict is required for Korean English conversion. "
+                    "Install it explicitly with: python -m pip install nltk "
+                    "then python -m nltk.downloader cmudict"
+                ) from exc
+            try:
+                self._cmu = cmudict.dict()
+            except LookupError as exc:
+                raise LookupError(
+                    "NLTK CMUdict is not installed. Install it explicitly with: "
+                    "python -m nltk.downloader cmudict"
+                ) from exc
+        return self._cmu
 
     def get_mecab(self, morphology="auto", morphology_backend="auto"):
         if morphology == "off":
@@ -105,9 +137,15 @@ class G2p:
 
         The caller must provide prepared, speakable text.
         """
+        string = self.idioms(string)
+        if re.search(r"[A-Za-z]", string):
+            string = convert_eng(string, self.cmu)
+
         # 3. annotate
         if use_dict and self.mecab is not None:
             string = annotate(string, self.mecab)
+
+        string = convert_num(string)
 
         # 5. decompose
         inp = h2j(string)

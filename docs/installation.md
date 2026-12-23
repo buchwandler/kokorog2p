@@ -8,9 +8,11 @@ Install the prepared-text G2P pipeline:
 python -m pip install kokorog2p
 ```
 
-KokoroG2P does not expand written semantics such as numbers, abbreviations, units,
-currencies, dates, or URLs. Prepare those forms in the calling application before
-phonemization.
+Most KokoroG2P frontends do not expand written semantics such as numbers, abbreviations,
+units, currencies, dates, or URLs. The Korean g2pkc frontend retains limited number, idiom,
+and Latin pronunciation compatibility. Use Spokenform for broader context-sensitive
+preparation before phonemization.
+
 
 The default English and French dictionary layers are external Lexphon data. Provision
 them explicitly when dictionary lookup is needed:
@@ -36,6 +38,16 @@ python -m pip install "kokorog2p[espeak]"
 python -m pip install "kokorog2p[hi]"
 python -m pip install "kokorog2p[goruut]"
 ```
+
+
+### Korean resources
+
+Install `kokorog2p[ko]` for the Korean frontend. This installs NLTK but not its CMUdict corpus.
+Pure Hangul works without CMUdict. Latin-containing Korean input that needs dictionary
+pronunciation requires explicit provisioning with `python -m nltk.downloader cmudict`. The
+runtime never downloads the corpus. Install `kokorog2p[ko-mecab]` only when morphology is
+needed. Hanja conversion is not supported. Install `kokorog2p[ko-benchmark]` only when running
+optional comparisons against external Korean frontends.
 
 ### Direct eSpeak runtime
 

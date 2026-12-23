@@ -17,7 +17,7 @@ def g2p():
 @pytest.fixture(scope="module")
 def g2p_no_dict():
     """Create one shared Korean G2P instance without MeCab dictionary."""
-    return KoreanG2P(use_dict=False)
+    return KoreanG2P(morphology="off")
 
 
 class TestKoreanG2P:
@@ -197,8 +197,8 @@ class TestKoreanG2P:
         # Should compose back to syllables
         assert result is not None
 
-    def test_use_dict_false(self, g2p_no_dict):
-        """Test with use_dict=False (no MeCab)."""
+    def test_morphology_off(self, g2p_no_dict):
+        """Test with morphology="off" (no MeCab)."""
         result = g2p_no_dict.phonemize("안녕하세요")
         # Should still work but without POS tagging
         assert result is not None

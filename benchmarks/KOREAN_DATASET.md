@@ -30,8 +30,18 @@ inspecting linguistic or intermediate representations.
 
 ## Alternative backends
 
-Optional differential comparisons belong in a separately provisioned benchmark
-environment. Candidates include the exact g2pkc snapshot, upstream g2pK, KSS with MeCab
-or Pecab, ko-speech-tools, and mecab-ko. They must report exact agreement by category
-and intentional divergences from the local compatibility baseline rather than selecting
-a backend by aggregate string agreement alone.
+Optional differential comparisons run separately from the runtime default:
+
+```bash
+python benchmarks/benchmark_ko_differential.py --json
+```
+
+The report executes the vendored g2pkc snapshot, upstream g2pK, KSS with MeCab and
+Pecab, ko-speech-tools, and the local G2P with mecab-ko morphology when their
+packages are available. It records Python and package versions, the source revision,
+local and canonical source rule-table checksums, per-category agreement, case-level
+differences, and any reviewed intentional divergences listed in
+`benchmarks/data/ko_differential.json`. The canonical source checksum accounts for the
+upstream CRLF line endings and missing final newline. Unclassified differences remain
+visible and do not cause the benchmark to select a backend or claim parity. `mecab-ko`
+is a morphology adapter for the local G2P, not an independent pronunciation engine.

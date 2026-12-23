@@ -13,12 +13,12 @@ KokoroG2P consumes **prepared, speakable text**. The core owns tokenization, int
 phonological normalization, explicit language routing, annotations, overrides, and
 Kokoro phoneme/model output.
 
-The core does **not** verbalize numbers, abbreviations, units, currencies, dates, times,
-URLs, versions, or other written semantics. Prepare those forms in the owning
-application or an optional cross-package tool, then call `phonemize_prepared()`.
+The common prepared-text APIs do not generally verbalize written semantics. The Korean
+g2pkc compatibility frontend retains limited built-in number, idiom, and CMUdict-backed Latin
+handling. Those rules are not a replacement for full contextual semantic preparation.
 
-KokoroG2P has no runtime dependency on Spokenform and its behavior is unchanged by
-Spokenform being installed.
+KokoroG2P has no runtime dependency on Spokenform and does not import it. Applications can
+prepare context-sensitive Korean text with Spokenform before calling `phonemize_prepared()`.
 
 ## Installation
 
