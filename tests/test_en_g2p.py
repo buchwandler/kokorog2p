@@ -84,12 +84,33 @@ def test_english_espeak_fallback_normalizes_zero_width_tied_diphthongs():
         g2p.close()
 
 
-def test_fallback_only_were_regression() -> None:
-    """Test that 'we're' uses corrected provider pronunciation.
+def test_fallback_were_normalizes_unstressed_espeak_output() -> None:
+    g2p = EnglishG2P(language="en-us", lexicons=(), use_spacy=False)
+    token = SimpleNamespace(
+        known=True,
+        pronunciation="wɪɹ",
+        provider="espeak",
+        requested_language="en-us",
+        variants=(),
+    )
 
-    Without a Kokoro spelling exception.  This test should fail
-    if an old/broken runtime is accidentally installed.
-    """
+    class FakeFallback:
+        def lookup_token(self, word):
+            return token
+
+        def close(self):
+            pass
+
+    g2p._fallback = FakeFallback()
+    try:
+        assert g2p.phonemize("we're") == "wˈɪɹ"
+        assert g2p.phonemize("other") == "wɪɹ"
+    finally:
+        g2p.close()
+
+
+def test_fallback_only_were_regression() -> None:
+    """Test the fallback pronunciation of 'we're' across eSpeak versions."""
     g2p = EnglishG2P(
         language="en-us",
         lexicons=(),
