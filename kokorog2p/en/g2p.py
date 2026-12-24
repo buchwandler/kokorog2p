@@ -158,7 +158,11 @@ class EnglishG2P(G2PBase):
         metadata = provider_metadata(token)
         if token.provider == "espeak":
             pronunciation = from_espeak(token.pronunciation, british=self.is_british)
-            if not self.is_british and word.casefold() == "we're" and pronunciation == "wɪɹ":
+            if (
+                not self.is_british
+                and word.casefold() == "we're"
+                and pronunciation == "wɪɹ"
+            ):
                 pronunciation = "wˈɪɹ"
             return pronunciation, 3, metadata
         if token.provider == "goruut":

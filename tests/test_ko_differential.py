@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -116,6 +117,7 @@ def test_cli_reports_schema_and_version_metadata(tmp_path):
         [sys.executable, str(script), "--json"],
         cwd=tmp_path,
         check=True,
+        env={**os.environ, "PYTHONIOENCODING": "ascii"},
         capture_output=True,
         text=True,
     )

@@ -356,7 +356,7 @@ def main() -> int:
 
     result = build_report()
     if args.json:
-        print(json.dumps(result, ensure_ascii=False, indent=2))
+        print(json.dumps(result, ensure_ascii=True, indent=2))
     else:
         print(
             "Local g2pkc fixture agreement: "
