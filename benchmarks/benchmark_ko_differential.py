@@ -85,9 +85,7 @@ def _validate_data(data: dict[str, Any]) -> None:
 def local_g2pkc(text: str) -> str:
     from kokorog2p.ko import KoreanG2P
 
-    converter = KoreanG2P(
-        morphology="off", output="jamo", to_syl=True, lexicons=()
-    )
+    converter = KoreanG2P(morphology="off", output="jamo", to_syl=True, lexicons=())
     return converter.phonemize(text)
 
 

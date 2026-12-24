@@ -2,8 +2,8 @@
 
 KokoroG2P provides language-specific phonological frontends over a common prepared-text
 pipeline. Select the language explicitly with `phonemize_prepared()` or `get_g2p()`.
-Most frontends consume prepared text. Korean g2pkc retains limited number, idiom, and Latin
-pronunciation compatibility, but it does not provide broad semantic preparation.
+Most frontends consume prepared text. Korean g2pkc retains limited number, idiom, and
+Latin pronunciation compatibility, but it does not provide broad semantic preparation.
 
 ## Common contract
 
@@ -13,12 +13,12 @@ from kokorog2p import phonemize_prepared
 result = phonemize_prepared("Bonjour le monde", language="fr")
 ```
 
-All frontends preserve input and expose token-level phonemes. For most languages, numbers,
-quantities, dates, times, currencies, units, abbreviations, and URLs must be prepared by the
-calling application. Korean has a limited g2pkc compatibility path for common numbers and
-pronunciation exceptions. Use Spokenform for broader context-sensitive preparation. Language
-switching is explicit through `OverrideSpan` or annotation metadata. No generic automatic
-detector is included.
+All frontends preserve input and expose token-level phonemes. For most languages,
+numbers, quantities, dates, times, currencies, units, abbreviations, and URLs must be
+prepared by the calling application. Korean has a limited g2pkc compatibility path for
+common numbers and pronunciation exceptions. Use Spokenform for broader
+context-sensitive preparation. Language switching is explicit through `OverrideSpan` or
+annotation metadata. No generic automatic detector is included.
 
 ## Native and dictionary frontends
 

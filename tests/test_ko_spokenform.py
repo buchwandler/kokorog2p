@@ -58,7 +58,10 @@ def test_korean_dates_and_time_are_structured_replacements() -> None:
         ("2026년 8월 30일", "이천이십육년 팔월 삼십일", 0, 12, "ko.date"),
         ("18시 20분", "열여덟시 이십분", 13, 20, "ko.time"),
     ]
-    assert all(source[item.source_start : item.source_end] == item.source for item in prepared.source_replacements)
+    assert all(
+        source[item.source_start : item.source_end] == item.source
+        for item in prepared.source_replacements
+    )
 
 
 def test_korean_money_and_units_preserve_replacement_offsets() -> None:
@@ -82,7 +85,10 @@ def test_korean_money_and_units_preserve_replacement_offsets() -> None:
         ("2kg", "이 킬로그램", 9, 12, 10, 16, "ko.quantity"),
         ("30cm", "삼십 센티미터", 14, 18, 18, 25, "ko.quantity"),
     ]
-    assert all(source[item.source_start : item.source_end] == item.source for item in prepared.source_replacements)
+    assert all(
+        source[item.source_start : item.source_end] == item.source
+        for item in prepared.source_replacements
+    )
 
 
 def test_korean_identifiers_and_ordinary_numbers_keep_provenance() -> None:

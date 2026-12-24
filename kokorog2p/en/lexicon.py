@@ -184,7 +184,11 @@ class Lexicon:
         self.skip_is_known = skip_is_known
         self.cap_stresses = (0.5, 2)
         language = "en-gb" if british else "en-us"
-        names = ("gold",) if lexicons is None else tuple(lexicons)
+        names = (
+            ("gold" if british else "gold-expanded",)
+            if lexicons is None
+            else tuple(lexicons)
+        )
         files = tuple(g2lex_files or ())
         self.lexicons = names
         self.g2lex_files = files

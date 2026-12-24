@@ -91,7 +91,6 @@ def test_g2pkc_intermediate_regressions(source: str, expected: str) -> None:
     assert g2p.phonemize(source) == expected
 
 
-
 def test_exact_counter_and_time_intermediate_outputs(monkeypatch) -> None:
     class FakeMeCab:
         def pos(self, text: str) -> list[tuple[str, str]]:
@@ -105,6 +104,7 @@ def test_exact_counter_and_time_intermediate_outputs(monkeypatch) -> None:
     g2p = G2p(morphology="required", morphology_backend="python-mecab-ko")
     assert g2p("3개", use_dict=True, to_syl=True) == "세개"
     assert g2p("3시 30분", use_dict=True, to_syl=True) == "세시 삼십뿐"
+
 
 def test_morphology_modes_without_backend(monkeypatch) -> None:
     monkeypatch.setitem(sys.modules, "mecab", None)
@@ -153,9 +153,9 @@ def test_legacy_morphology_options_warn_and_map() -> None:
         assert KoreanG2P(use_mecab=False, lexicons=()).morphology == "off"
     with pytest.warns(DeprecationWarning, match="use_mecab"):
         with pytest.raises(ValueError, match="conflicts"):
-
-
             KoreanG2P(morphology="off", use_mecab=True, lexicons=())
+
+
 def _install_fake_nltk_cmudict(monkeypatch, cmudict) -> None:
     fake_nltk = types.ModuleType("nltk")
     fake_nltk.__path__ = []
@@ -200,9 +200,7 @@ def test_missing_cmudict_error_is_actionable(monkeypatch) -> None:
 
 
 def test_descriptive_pronunciation_is_public_and_tested() -> None:
-    plain = KoreanG2P(
-        morphology="off", output="jamo", to_syl=True, lexicons=()
-    )
+    plain = KoreanG2P(morphology="off", output="jamo", to_syl=True, lexicons=())
     descriptive = KoreanG2P(
         morphology="off", descriptive=True, output="jamo", to_syl=True, lexicons=()
     )

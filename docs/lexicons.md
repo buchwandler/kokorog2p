@@ -6,32 +6,42 @@ files.
 
 ## English and French
 
-English exposes a default `gold` lexicon and an explicit `lexhint` source backed by
-external assets: the two sources use different encodings but share the KokoroG2P English
-realization layer.
+English exposes `gold-expanded` as the US default, keeps the legacy `gold` asset
+available for explicit selection, and retains an explicit `lexhint` source. The expanded
+asset uses `kokoro-v1`; LexHint stores IPA.
 
-| Language   | Lexphon ID      | Default | Encoding    |
-| ---------- | --------------- | ------- | ----------- |
-| US English | `en-us:gold`    | yes     | `kokoro-v1` |
-| US English | `en-us:lexhint` | no      | IPA         |
-| GB English | `en-gb:gold`    | yes     | `kokoro-v1` |
-| GB English | `en-gb:lexhint` | no      | IPA         |
-| French     | `fr-fr:gold`    | yes     | `kokoro-v1` |
+| Language   | Lexphon ID            | Default | Encoding    |
+| ---------- | --------------------- | ------- | ----------- |
+| US English | `en-us:gold-expanded` | yes     | `kokoro-v1` |
+| US English | `en-us:gold`          | no      | `kokoro-v1` |
+| US English | `en-us:lexhint`       | no      | IPA         |
+| GB English | `en-gb:gold`          | yes     | `kokoro-v1` |
+| GB English | `en-gb:lexhint`       | no      | IPA         |
+| French     | `fr-fr:gold`          | yes     | `kokoro-v1` |
 
 Provision released data before using the default English or French dictionary path:
 
 ```bash
-lexphon data install en-us:gold en-us:lexhint en-gb:gold en-gb:lexhint fr-fr:gold
-lexphon data verify en-us:gold en-us:lexhint en-gb:gold en-gb:lexhint fr-fr:gold
+lexphon data install en-us:gold-expanded en-us:gold en-us:lexhint en-gb:gold en-gb:lexhint fr-fr:gold
+lexphon data verify en-us:gold-expanded en-us:gold en-us:lexhint en-gb:gold en-gb:lexhint fr-fr:gold
 ```
 
-`get_g2p("en-us")`, `get_g2p("en-gb")`, and `get_g2p("fr-fr")` select `gold` by default.
-Use `lexicons="lexhint"` for the IPA source and `lexicons=()` for fallback-only
-operation. `silver` is not an English runtime option.
+`get_g2p("en-us")` selects `gold-expanded`; `get_g2p("en-gb")` and `get_g2p("fr-fr")`
+select `gold`. Use `lexicons="gold"` to explicitly select the legacy US asset,
+`lexicons="lexhint"` for the IPA source, and `lexicons=()` for fallback-only operation.
+`silver` is not an English runtime option.
+
+The US expanded asset is data version `2026.12.20`. Its release catalog reports
+`quality_review_passed`; individual entries can still be generated and marked
+unreviewed. Its Wiktionary-derived compilation is identified as CC BY-SA 4.0, with
+retained KokoroG2P Apache-2.0 source attributed separately. Consult the release's
+`ATTRIBUTION.md` and `NOTICE-en-us-gold-expanded.md`.
 
 Runtime lookup is offline. KokoroG2P does not fetch catalogs, download assets, invoke
 the Lexphon CLI, or rebuild source dictionaries during construction or lookup. Missing
-data produces an installation and verification command in the error message.
+data produces install and verification commands. The release provenance sidecar is not
+supported by the installed G2Lex 0.1.10 and Lexphon 0.2.5 runtime APIs, so
+selected-value provenance lookup is not currently exposed.
 
 Released Lexphon catalog entries are the source of truth for these IDs. Install and
 verify the requested layers before integration or dictionary-backed release checks.

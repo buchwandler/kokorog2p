@@ -93,7 +93,7 @@ def test_backend_divergence_is_recorded_as_intentional():
             ("sample-backend", "fixture"): (
                 "This backend uses Sino-Korean number reading."
             )
-        }
+        },
     )
 
     assert result["matches"] == 0

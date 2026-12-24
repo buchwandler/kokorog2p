@@ -62,26 +62,31 @@ pattern.
 
 ### External lexicon provisioning
 
-English and French dictionaries are installed outside KokoroG2P through Lexphon:
+US English uses `en-us:gold-expanded` as its default, while GB English and French
+continue to use `gold`. Install external Lexphon data explicitly:
 
 ```bash
-lexphon data install en-us:gold en-gb:gold fr-fr:gold
-lexphon data verify en-us:gold en-gb:gold fr-fr:gold
+lexphon data install en-us:gold-expanded en-gb:gold fr-fr:gold
+lexphon data verify en-us:gold-expanded en-gb:gold fr-fr:gold
 ```
 
-The default English and French constructors select the external `gold` asset. Use
-`lexicons=()` for a fallback-only instance. There is no English silver tier and no
-runtime API for loading or selecting producer-owned assets.
+The US expanded asset is data version `2026.12.20`. The legacy `en-us:gold` asset
+remains available by explicit selection. Use `lexicons=()` for fallback-only operation.
+KokoroG2P remains offline at construction and lookup and does not invoke the Lexphon CLI
+or download missing data.
 
 ```python
 from kokorog2p import get_g2p
 
-g2p = get_g2p("en-us")  # requires en-us:gold to be installed
+g2p = get_g2p("en-us")  # requires en-us:gold-expanded to be installed
+legacy = get_g2p("en-us", lexicons="gold")
 fallback_only = get_g2p("en-us", lexicons=())
 ```
 
-Runtime lookup is offline. Construction does not fetch catalogs or invoke the Lexphon
-CLI. If selected data is missing, the error includes the install and verify commands.
+The release catalog reports the asset-level quality review passed. Generated
+pronunciations remain labeled individually; `unlived` is generated and unreviewed. The
+sidecar is not consumable through the currently released G2Lex/Lexphon runtime
+interfaces, so selected-value provenance lookup is not exposed yet.
 
 ### spaCy Model Selection (English)
 

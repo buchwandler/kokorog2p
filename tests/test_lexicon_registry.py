@@ -6,7 +6,10 @@ from kokorog2p.lexicons import (
 
 
 def test_consolidated_english_and_french_registry() -> None:
-    assert available_lexicons("en-us") == ("gold", "lexhint")
+    assert available_lexicons("en-us") == ("gold", "gold-expanded", "lexhint")
+    assert get_lexicon_spec("en-us", "gold").default_priority is None
+    assert get_lexicon_spec("en-us", "gold-expanded").id == "en-us:gold-expanded"
+    assert get_lexicon_spec("en-us", "gold-expanded").default_priority == 10
     assert available_lexicons("en-gb") == ("gold", "lexhint")
     assert available_lexicons("fr-fr") == ("gold",)
     assert get_lexicon_spec("en-us", "gold").id == "en-us:gold"
@@ -27,7 +30,9 @@ def test_unrelated_external_lexicons_remain_available() -> None:
 
 
 def test_defaults_and_explicit_selection() -> None:
-    assert normalize_lexicon_selection("en-us", None) == ("gold",)
+    assert normalize_lexicon_selection("en-us", None) == ("gold-expanded",)
+    assert normalize_lexicon_selection("en-gb", None) == ("gold",)
+    assert normalize_lexicon_selection("en-us", "gold-expanded") == ("gold-expanded",)
     assert normalize_lexicon_selection("en-us", "gold") == ("gold",)
     assert normalize_lexicon_selection("en-us", ("gold",)) == ("gold",)
     assert normalize_lexicon_selection("en-us", ()) == ()
@@ -39,7 +44,12 @@ def test_silver_is_not_an_english_option() -> None:
         try:
             normalize_lexicon_selection(language, "silver")
         except ValueError as exc:
-            assert "Available lexicons: gold, lexhint" in str(exc)
+            expected = (
+                "gold, gold-expanded, lexhint"
+                if language == "en-us"
+                else "gold, lexhint"
+            )
+            assert f"Available lexicons: {expected}" in str(exc)
         else:
             raise AssertionError("silver was accepted")
 
@@ -55,6 +65,6 @@ def test_duplicate_and_unknown_names_fail() -> None:
     try:
         normalize_lexicon_selection("en-us", "missing")
     except ValueError as exc:
-        assert "gold" in str(exc)
+        assert "gold-expanded" in str(exc)
     else:
         raise AssertionError("unknown selection was accepted")

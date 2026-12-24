@@ -1,4 +1,8 @@
+import pytest
+from lexphon import DataStore, LexiconNotInstalledError
+
 from kokorog2p.en import lexicon as en_lexicon
+from kokorog2p.en import phoneme_codec
 from kokorog2p.en.lexicon import Lexicon
 from kokorog2p.lexicons.runtime import LexiconHit
 
@@ -38,6 +42,38 @@ def test_lookup_uses_one_external_gold_layer(monkeypatch) -> None:
     lexicon.close()
 
 
+def test_default_lexicon_uses_expanded_for_us_and_gold_for_british(monkeypatch) -> None:
+    selected = FakeSelected({})
+    calls = []
+    monkeypatch.setattr(
+        en_lexicon,
+        "open_selected",
+        lambda language, names, **kwargs: calls.append((language, names)) or selected,
+    )
+
+    us = Lexicon()
+    british = Lexicon(british=True)
+    assert us.lexicons == ("gold-expanded",)
+    assert british.lexicons == ("gold",)
+    assert calls == [("en-us", ("gold-expanded",)), ("en-gb", ("gold",))]
+    us.close()
+    british.close()
+
+
+def test_missing_default_requires_explicit_install_without_downloading(
+    tmp_path, monkeypatch
+) -> None:
+    def fail_install(*args, **kwargs):
+        pytest.fail("default lexicon lookup must not install data")
+
+    monkeypatch.setattr(DataStore, "install", fail_install)
+    with pytest.raises(LexiconNotInstalledError) as error:
+        Lexicon(store=DataStore(tmp_path))
+
+    assert "lexphon data install en-us:gold-expanded" in str(error.value)
+    assert "lexphon data verify en-us:gold-expanded" in str(error.value)
+
+
 def test_no_lexicon_selection_does_not_require_external_data(monkeypatch) -> None:
     selected = FakeSelected({})
     calls = []
@@ -62,3 +98,24 @@ def test_mapping_values_support_tag_selection(monkeypatch) -> None:
     assert lexicon.lookup("read", tag="VBP") == ("ɹid", 4)
     assert lexicon.lookup("read", tag="NN") == ("ɹɛd", 4)
     lexicon.close()
+
+
+def test_kokoro_v1_hit_is_not_converted_again(monkeypatch) -> None:
+    def fail_conversion(*args, **kwargs):
+        pytest.fail("kokoro-v1 pronunciation must pass through unchanged")
+
+    monkeypatch.setattr(phoneme_codec, "ipa_to_kokoro", fail_conversion)
+    hit = LexiconHit(
+        value="ʌnlˈɪvd",
+        name="gold-expanded",
+        rating=4,
+        kind="pronunciation",
+        phoneme_encoding="kokoro-v1",
+        lexicon_id="en-us:gold-expanded",
+        metadata={},
+    )
+
+    decoded = phoneme_codec.decode_hit(hit)
+    assert decoded is not None
+    assert decoded.source_pronunciation == "ʌnlˈɪvd"
+    assert decoded.pronunciation == "ʌnlˈɪvd"

@@ -9,18 +9,22 @@ python -m pip install kokorog2p
 ```
 
 Most KokoroG2P frontends do not expand written semantics such as numbers, abbreviations,
-units, currencies, dates, or URLs. The Korean g2pkc frontend retains limited number, idiom,
-and Latin pronunciation compatibility. Use Spokenform for broader context-sensitive
-preparation before phonemization.
-
+units, currencies, dates, or URLs. The Korean g2pkc frontend retains limited number,
+idiom, and Latin pronunciation compatibility. Use Spokenform for broader
+context-sensitive preparation before phonemization.
 
 The default English and French dictionary layers are external Lexphon data. Provision
 them explicitly when dictionary lookup is needed:
 
 ```bash
-lexphon data install en-us:gold en-gb:gold fr-fr:gold
-lexphon data verify en-us:gold en-gb:gold fr-fr:gold
+lexphon data install en-us:gold-expanded en-gb:gold fr-fr:gold
+lexphon data verify en-us:gold-expanded en-gb:gold fr-fr:gold
 ```
+
+The US English default is the `en-us:gold-expanded` asset, currently data version
+`2026.12.20`. If only the legacy `en-us:gold` asset is installed, default US lookup
+reports the explicit install and verify commands; it does not download data or fall back
+silently. Pass `lexicons="gold"` to keep selecting the legacy asset.
 
 For fallback-only operation, pass `lexicons=()` and no dictionary data is required.
 
@@ -39,15 +43,15 @@ python -m pip install "kokorog2p[hi]"
 python -m pip install "kokorog2p[goruut]"
 ```
 
-
 ### Korean resources
 
-Install `kokorog2p[ko]` for the Korean frontend. This installs NLTK but not its CMUdict corpus.
-Pure Hangul works without CMUdict. Latin-containing Korean input that needs dictionary
-pronunciation requires explicit provisioning with `python -m nltk.downloader cmudict`. The
-runtime never downloads the corpus. Install `kokorog2p[ko-mecab]` only when morphology is
-needed. Hanja conversion is not supported. Install `kokorog2p[ko-benchmark]` only when running
-optional comparisons against external Korean frontends.
+Install `kokorog2p[ko]` for the Korean frontend. This installs NLTK but not its CMUdict
+corpus. Pure Hangul works without CMUdict. Latin-containing Korean input that needs
+dictionary pronunciation requires explicit provisioning with
+`python -m nltk.downloader cmudict`. The runtime never downloads the corpus. Install
+`kokorog2p[ko-mecab]` only when morphology is needed. Hanja conversion is not supported.
+Install `kokorog2p[ko-benchmark]` only when running optional comparisons against
+external Korean frontends.
 
 ### Direct eSpeak runtime
 

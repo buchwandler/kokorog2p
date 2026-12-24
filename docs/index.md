@@ -5,10 +5,10 @@ The core accepts prepared, speakable text and an explicit language.
 
 ## Responsibility boundary
 
-KokoroG2P owns tokenization, phonological normalization, language routing requested by the
-caller, annotations, overrides, and phoneme/model output. Most frontends consume prepared
-text. The Korean g2pkc compatibility path also retains limited number, idiom, and Latin
-pronunciation behavior, but it is not a general semantic normalizer.
+KokoroG2P owns tokenization, phonological normalization, language routing requested by
+the caller, annotations, overrides, and phoneme/model output. Most frontends consume
+prepared text. The Korean g2pkc compatibility path also retains limited number, idiom,
+and Latin pronunciation behavior, but it is not a general semantic normalizer.
 
 Applications can use an external tool such as Spokenform for context-sensitive semantic
 preparation before calling `phonemize_prepared()`.
