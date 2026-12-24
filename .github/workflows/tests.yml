@@ -153,7 +153,7 @@ jobs:
           for attempt in 1 2 3; do
             echo "Provisioning released Lexphon data (attempt ${attempt}/3)"
             if lexphon data install \
-              en-us:gold en-gb:gold fr-fr:gold \
+              en-us:gold en-us:gold-expanded en-gb:gold fr-fr:gold \
               de-de:gold de-de:crane de-de:espeak de-de:olaph de-de:lexhint \
               sv-se:nst \
               ru:lexhint th:lexhint-native vi:lexhint ja:lexhint ko:lexhint pt:lexhint pt-pt:lexhint; then
@@ -171,7 +171,7 @@ jobs:
       - name: Verify released Lexphon data
         run: >-
           lexphon data verify
-          en-us:gold en-gb:gold fr-fr:gold
+          en-us:gold en-us:gold-expanded en-gb:gold fr-fr:gold
           de-de:gold de-de:crane de-de:espeak de-de:olaph de-de:lexhint
           sv-se:nst
           ru:lexhint th:lexhint-native vi:lexhint ja:lexhint ko:lexhint pt:lexhint pt-pt:lexhint

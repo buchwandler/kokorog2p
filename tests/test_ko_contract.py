@@ -151,9 +151,11 @@ def test_legacy_morphology_options_warn_and_map() -> None:
         assert KoreanG2P(use_mecab=True, lexicons=()).morphology == "required"
     with pytest.warns(DeprecationWarning, match="use_mecab"):
         assert KoreanG2P(use_mecab=False, lexicons=()).morphology == "off"
-    with pytest.warns(DeprecationWarning, match="use_mecab"):
-        with pytest.raises(ValueError, match="conflicts"):
-            KoreanG2P(morphology="off", use_mecab=True, lexicons=())
+    with (
+        pytest.warns(DeprecationWarning, match="use_mecab"),
+        pytest.raises(ValueError, match="conflicts"),
+    ):
+        KoreanG2P(morphology="off", use_mecab=True, lexicons=())
 
 
 def _install_fake_nltk_cmudict(monkeypatch, cmudict) -> None:
