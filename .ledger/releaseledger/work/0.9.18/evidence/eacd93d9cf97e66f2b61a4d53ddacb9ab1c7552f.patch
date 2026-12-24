@@ -1,0 +1,2095 @@
+ README.md                               |  10 +-
+ benchmarks/KOREAN_DATASET.md            |  20 +-
+ benchmarks/benchmark_ko_differential.py | 378 ++++++++++++++++++++++++++----
+ benchmarks/data/ko_differential.json    |   3 +-
+ docs/api/korean.md                      |  72 +++++-
+ docs/index.md                           |  12 +-
+ docs/installation.md                    |  18 +-
+ docs/languages.md                       |  14 +-
+ kokorog2p/ko/README.md                  |  23 +-
+ kokorog2p/ko/data/idioms.py             | 401 ++++++++++++++++++++++++++++++++
+ kokorog2p/ko/english.py                 | 204 ++++++++++++++++
+ kokorog2p/ko/g2p.py                     |  26 ++-
+ kokorog2p/ko/g2pk.py                    |  38 +++
+ kokorog2p/ko/numerals.py                | 139 +++++++++++
+ tests/test_ko_contract.py               | 141 ++++++++++-
+ tests/test_ko_differential.py           | 133 +++++++++++
+ tests/test_ko_g2p.py                    |   6 +-
+ tests/test_ko_spokenform.py             | 119 ++++++++++
+ 18 files changed, 1669 insertions(+), 88 deletions(-)
+
+diff --git a/README.md b/README.md
+index 5b5b10d..99ff9de 100644
+--- a/README.md
++++ b/README.md
+@@ -13,12 +13,12 @@ KokoroG2P consumes **prepared, speakable text**. The core owns tokenization, int
+ phonological normalization, explicit language routing, annotations, overrides, and
+ Kokoro phoneme/model output.
+
+-The core does **not** verbalize numbers, abbreviations, units, currencies, dates, times,
+-URLs, versions, or other written semantics. Prepare those forms in the owning
+-application or an optional cross-package tool, then call `phonemize_prepared()`.
++The common prepared-text APIs do not generally verbalize written semantics. The Korean
++g2pkc compatibility frontend retains limited built-in number, idiom, and CMUdict-backed Latin
++handling. Those rules are not a replacement for full contextual semantic preparation.
+
+-KokoroG2P has no runtime dependency on Spokenform and its behavior is unchanged by
+-Spokenform being installed.
++KokoroG2P has no runtime dependency on Spokenform and does not import it. Applications can
++prepare context-sensitive Korean text with Spokenform before calling `phonemize_prepared()`.
+
+ ## Installation
+
+diff --git a/benchmarks/KOREAN_DATASET.md b/benchmarks/KOREAN_DATASET.md
+index d7e2f94..d48424b 100644
+--- a/benchmarks/KOREAN_DATASET.md
++++ b/benchmarks/KOREAN_DATASET.md
+@@ -30,8 +30,18 @@ inspecting linguistic or intermediate representations.
+
+ ## Alternative backends
+
+-Optional differential comparisons belong in a separately provisioned benchmark
+-environment. Candidates include the exact g2pkc snapshot, upstream g2pK, KSS with MeCab
+-or Pecab, ko-speech-tools, and mecab-ko. They must report exact agreement by category
+-and intentional divergences from the local compatibility baseline rather than selecting
+-a backend by aggregate string agreement alone.
++Optional differential comparisons run separately from the runtime default:
++
++```bash
++python benchmarks/benchmark_ko_differential.py --json
++```
++
++The report executes the vendored g2pkc snapshot, upstream g2pK, KSS with MeCab and
++Pecab, ko-speech-tools, and the local G2P with mecab-ko morphology when their
++packages are available. It records Python and package versions, the source revision,
++local and canonical source rule-table checksums, per-category agreement, case-level
++differences, and any reviewed intentional divergences listed in
++`benchmarks/data/ko_differential.json`. The canonical source checksum accounts for the
++upstream CRLF line endings and missing final newline. Unclassified differences remain
++visible and do not cause the benchmark to select a backend or claim parity. `mecab-ko`
++is a morphology adapter for the local G2P, not an independent pronunciation engine.
+diff --git a/benchmarks/benchmark_ko_differential.py b/benchmarks/benchmark_ko_differential.py
+index 6bc006d..8d61144 100755
+--- a/benchmarks/benchmark_ko_differential.py
++++ b/benchmarks/benchmark_ko_differential.py
+@@ -1,67 +1,351 @@
+ #!/usr/bin/env python3
+-"""Compare the local Korean baseline with optional external frontends.
++"""Compare isolated Korean G2P backends against the vendored g2pkc snapshot.
+
+-External packages are intentionally optional. Missing packages are reported as
+-unavailable rather than changing the runtime default or weakening the local
+-compatibility gate.
++Optional packages are imported only by their adapter. Missing or broken optional
++backends are reported without changing the project's runtime default.
+ """
+
+ from __future__ import annotations
+
+ import argparse
++import hashlib
+ import importlib
+ import json
++import platform
++import sys
++from collections.abc import Callable
++from importlib import metadata
+ from pathlib import Path
+ from typing import Any
+
++ROOT = Path(__file__).resolve().parents[1]
++if str(ROOT) not in sys.path:
++    sys.path.insert(0, str(ROOT))
++
+ DATA = Path(__file__).parent / "data" / "ko_differential.json"
++TABLE = ROOT / "kokorog2p" / "ko" / "data" / "table.csv"
++SNAPSHOT_REVISION = "a895e5bff1d7a22dff2f2d32dafb7c4c4e0ee4b7"
++SNAPSHOT_TABLE_SHA256 = (
++    "61aca8535fd75f16ca71df59bc5eeab625073edfd50732fda3f12b30ccade31f"
++)
++OUTPUT_SCHEMA_VERSION = "2.0"
++Adapter = Callable[[str], str]
+
+
+ def load_cases() -> dict[str, Any]:
+     return json.loads(DATA.read_text(encoding="utf-8"))
+
+
++def _validate_data(data: dict[str, Any]) -> None:
++    if data.get("schema_version") != "1.0":
++        raise ValueError("unsupported Korean differential fixture schema")
++    if not isinstance(data.get("cases"), list) or not data["cases"]:
++        raise ValueError("Korean differential fixture must contain cases")
++    if any(not isinstance(case, dict) for case in data["cases"]):
++        raise ValueError("every differential case must be an object")
++    case_ids = [case.get("id") for case in data["cases"]]
++    if any(not isinstance(case_id, str) or not case_id for case_id in case_ids):
++        raise ValueError("every differential case needs a non-empty id")
++    if len(case_ids) != len(set(case_ids)):
++        raise ValueError("Korean differential case ids must be unique")
++    if any(
++        not all(
++            isinstance(case.get(key), str)
++            for key in ("category", "source", "expected_jamo")
++        )
++        for case in data["cases"]
++    ):
++        raise ValueError(
++            "every differential case needs category, source, and expected_jamo"
++        )
++    divergences = data.get("intentional_divergences", [])
++    if not isinstance(divergences, list):
++        raise ValueError("intentional_divergences must be a list")
++    known_backends = {"local-g2pkc", "g2pkc-snapshot", *_adapter_specs()}
++    for divergence in divergences:
++        if not isinstance(divergence, dict):
++            raise ValueError("intentional divergence entries must be objects")
++        if not all(
++            isinstance(divergence.get(key), str) and divergence[key]
++            for key in ("backend", "case_id", "reason")
++        ):
++            raise ValueError(
++                "intentional divergences need backend, case_id, and reason"
++            )
++        if divergence["backend"] not in known_backends:
++            raise ValueError(
++                f"unknown intentional-divergence backend: {divergence['backend']}"
++            )
++        if divergence["case_id"] not in case_ids:
++            raise ValueError(
++                f"unknown intentional-divergence case: {divergence['case_id']}"
++            )
++
++
+ def local_g2pkc(text: str) -> str:
+     from kokorog2p.ko import KoreanG2P
+
+-    return KoreanG2P(morphology="off", output="jamo", to_syl=True).phonemize(text)
++    converter = KoreanG2P(
++        morphology="off", output="jamo", to_syl=True, lexicons=()
++    )
++    return converter.phonemize(text)
++
++
++def _g2pkc_snapshot_adapter() -> Adapter:
++    from kokorog2p.ko.g2pk import G2p
++
++    converter = G2p(morphology="off")
++    return lambda text: converter(text, to_syl=True, use_dict=False)
++
++
++def _upstream_g2pk_adapter() -> Adapter:
++    module = importlib.import_module("g2pk")
++    converter = module.G2p()
++    return lambda text: converter(text, to_syl=True)
++
++
++def _kss_adapter(morphology_backend: str) -> Adapter:
++    module = importlib.import_module("kss")
++    if morphology_backend == "pecab":
++        importlib.import_module("pecab")
++    converter = module.Kss("g2p")
++
++    def run(text: str) -> str:
++        return converter(
++            text,
++            descriptive=False,
++            group_vowels=False,
++            to_syllable=True,
++            convert_english_to_hangul_phonemes=True,
++            convert_numbers_to_hangul_phonemes=True,
++            num_workers=1,
++            backend=morphology_backend,
++            verbose=False,
++        )
++
++    return run
++
++
++def _ko_speech_tools_adapter() -> Adapter:
++    module = importlib.import_module("ko_speech_tools")
++    converter = module.G2p()
++    return converter
++
++
++def _mecab_ko_adapter() -> Adapter:
++    importlib.import_module("mecab_ko")
++    from kokorog2p.ko import KoreanG2P
++
++    converter = KoreanG2P(
++        morphology="required",
++        morphology_backend="mecab-ko",
++        output="jamo",
++        to_syl=True,
++        lexicons=(),
++    )
++    return converter.phonemize
++
+
++def _version(distribution: str) -> str | None:
++    try:
++        return metadata.version(distribution)
++    except metadata.PackageNotFoundError:
++        return None
+
+-def optional_backend_status() -> dict[str, str]:
+-    candidates = {
+-        "upstream-g2pK": "g2pk",
+-        "KSS": "kss",
+-        "Pecab": "pecab",
+-        "ko-speech-tools": "ko_speech_tools",
+-        "mecab-ko": "mecab_ko",
++
++def _adapter_specs() -> dict[str, tuple[Callable[[], Adapter], tuple[str, ...]]]:
++    return {
++        "upstream-g2pK": (
++            _upstream_g2pk_adapter,
++            ("g2pk", "python-mecab-ko", "nltk"),
++        ),
++        "KSS-mecab": (
++            lambda: _kss_adapter("mecab"),
++            ("kss", "python-mecab-ko", "mecab-ko", "konlpy"),
++        ),
++        "KSS-pecab": (
++            lambda: _kss_adapter("pecab"),
++            ("kss", "pecab"),
++        ),
++        "ko-speech-tools": (
++            _ko_speech_tools_adapter,
++            ("ko-speech-tools", "mecab-ko"),
++        ),
++        # mecab-ko supplies morphology to the local G2P; it is not itself a G2P.
++        "local-g2pkc+mecab-ko": (_mecab_ko_adapter, ("mecab-ko",)),
+     }
+-    status = {}
+-    for label, module_name in candidates.items():
++
++
++def _divergence_annotations(data: dict[str, Any]) -> dict[tuple[str, str], str]:
++    return {
++        (item["backend"], item["case_id"]): item["reason"]
++        for item in data.get("intentional_divergences", [])
++    }
++
++
++def _evaluate(
++    name: str,
++    factory: Callable[[], Adapter],
++    distributions: tuple[str, ...],
++    cases: list[dict[str, Any]],
++    expected: dict[str, str],
++    annotations: dict[tuple[str, str], str],
++) -> dict[str, Any]:
++    versions = {distribution: _version(distribution) for distribution in distributions}
++    result: dict[str, Any] = {
++        "backend": name,
++        "versions": versions,
++        "status": "available",
++        "matches": 0,
++        "total": len(cases),
++        "exact_match_percent": 0.0,
++        "categories": {},
++        "case_results": [],
++        "divergences": [],
++        "errors": [],
++    }
++    try:
++        converter = factory()
++    except (ImportError, LookupError) as exc:
++        result.update(status="unavailable", reason=f"{type(exc).__name__}: {exc}")
++        return result
++    except Exception as exc:
++        result.update(status="error", reason=f"{type(exc).__name__}: {exc}")
++        return result
++
++    category_counts: dict[str, dict[str, int]] = {}
++    for case in cases:
++        case_id = case["id"]
++        target = expected[case_id]
++        category = case["category"]
++        counts = category_counts.setdefault(category, {"matches": 0, "total": 0})
++        counts["total"] += 1
+         try:
+-            importlib.import_module(module_name)
+-        except ImportError:
+-            status[label] = "unavailable"
+-        else:
+-            status[label] = "installed, adapter review required"
+-    return status
++            actual = converter(case["source"])
++            if not isinstance(actual, str):
++                raise TypeError(
++                    f"backend returned {type(actual).__name__}, expected str"
++                )
++        except Exception as exc:
++            result["errors"].append(
++                {"case_id": case_id, "error": f"{type(exc).__name__}: {exc}"}
++            )
++            result["case_results"].append(
++                {
++                    "case_id": case_id,
++                    "category": category,
++                    "expected": target,
++                    "status": "error",
++                }
++            )
++            continue
++
++        matched = actual == target
++        if matched:
++            counts["matches"] += 1
++            result["matches"] += 1
++        case_result = {
++            "case_id": case_id,
++            "category": category,
++            "expected": target,
++            "actual": actual,
++            "status": "match" if matched else "divergence",
++        }
++        if not matched:
++            reason = annotations.get((name, case_id))
++            divergence = {
++                "case_id": case_id,
++                "category": category,
++                "expected": target,
++                "actual": actual,
++                "intentional": reason is not None,
++            }
++            if reason is not None:
++                divergence["reason"] = reason
++                case_result["intentional_divergence"] = reason
++            result["divergences"].append(divergence)
++        result["case_results"].append(case_result)
++
++    result["exact_match_percent"] = (
++        result["matches"] / result["total"] * 100 if result["total"] else 0.0
++    )
++    result["categories"] = {
++        category: {
++            **counts,
++            "exact_match_percent": counts["matches"] / counts["total"] * 100,
++        }
++        for category, counts in category_counts.items()
++    }
++    if result["errors"]:
++        result["status"] = "partial" if result["matches"] else "error"
++    return result
+
+
+ def compare_local(cases: list[dict[str, Any]]) -> dict[str, Any]:
+-    matches = 0
+-    by_category: dict[str, list[bool]] = {}
+-    for case in cases:
+-        matched = local_g2pkc(case["source"]) == case["expected_jamo"]
+-        matches += matched
+-        by_category.setdefault(case["category"], []).append(matched)
++    expected = {case["id"]: case["expected_jamo"] for case in cases}
++    return _evaluate(
++        "local-g2pkc",
++        lambda: local_g2pkc,
++        (),
++        cases,
++        expected,
++        {},
++    )
++
++
++def build_report(data: dict[str, Any] | None = None) -> dict[str, Any]:
++    data = load_cases() if data is None else data
++    _validate_data(data)
++    cases = data["cases"]
++    expected = {case["id"]: case["expected_jamo"] for case in cases}
++    annotations = _divergence_annotations(data)
++
++    snapshot = _evaluate(
++        "g2pkc-snapshot",
++        _g2pkc_snapshot_adapter,
++        (),
++        cases,
++        expected,
++        annotations,
++    )
++    baseline_outputs = {
++        item["case_id"]: item.get("actual", expected[item["case_id"]])
++        for item in snapshot["case_results"]
++    }
++    backends = {}
++    for name, (factory, distributions) in _adapter_specs().items():
++        backends[name] = _evaluate(
++            name, factory, distributions, cases, baseline_outputs, annotations
++        )
++
++    table_bytes = TABLE.read_bytes()
++    local_table_sha256 = hashlib.sha256(table_bytes).hexdigest()
++    canonical_source_bytes = table_bytes.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
++    if canonical_source_bytes.endswith(b"\n"):
++        canonical_source_bytes = canonical_source_bytes[:-1]
++    canonical_source_bytes = canonical_source_bytes.replace(b"\n", b"\r\n")
++    canonical_source_sha256 = hashlib.sha256(canonical_source_bytes).hexdigest()
+     return {
+-        "backend": "local-g2pkc",
+-        "matches": matches,
+-        "total": len(cases),
+-        "exact_match_percent": matches / len(cases) * 100 if cases else 0,
+-        "categories": {
+-            category: sum(values) / len(values) * 100
+-            for category, values in by_category.items()
++        "schema_version": OUTPUT_SCHEMA_VERSION,
++        "metadata": {
++            "python_version": platform.python_version(),
++            "baseline_repository": "https://github.com/5Hyeons/StyleTTS2",
++            "baseline_branch": "vocos",
++            "baseline_revision": SNAPSHOT_REVISION,
++            "local_table_sha256": local_table_sha256,
++            "source_table_sha256": SNAPSHOT_TABLE_SHA256,
++            "canonical_source_table_sha256": canonical_source_sha256,
++            "table_matches_snapshot": canonical_source_sha256 == SNAPSHOT_TABLE_SHA256,
+         },
++        "local": compare_local(cases),
++        "g2pkc_snapshot": snapshot,
++        "optional_backends": backends,
++        "intentional_divergences": [
++            {"backend": name, **divergence}
++            for name, result in backends.items()
++            for divergence in result["divergences"]
++            if divergence["intentional"]
++        ],
+     }
+
+
+@@ -72,19 +356,27 @@ def main() -> int:
+     )
+     args = parser.parse_args()
+
+-    data = load_cases()
+-    result = {
+-        "schema_version": data["schema_version"],
+-        "baseline": "5Hyeons/StyleTTS2 vocos g2pkc",
+-        "local": compare_local(data["cases"]),
+-        "optional_backends": optional_backend_status(),
+-    }
++    result = build_report()
+     if args.json:
+         print(json.dumps(result, ensure_ascii=False, indent=2))
+     else:
+-        print(f"Local g2pkc exact match: {result['local']['exact_match_percent']:.1f}%")
+-        for name, status in result["optional_backends"].items():
+-            print(f"{name}: {status}")
++        print(
++            "Local g2pkc fixture agreement: "
++            f"{result['local']['exact_match_percent']:.1f}%"
++        )
++        print(
++            "Vendored g2pkc snapshot fixture agreement: "
++            f"{result['g2pkc_snapshot']['exact_match_percent']:.1f}%"
++        )
++        for name, backend in result["optional_backends"].items():
++            print(
++                f"{name}: {backend['status']} "
++                f"({backend.get('exact_match_percent', 0.0):.1f}% agreement)"
++            )
++        print(
++            "Intentional divergences recorded: "
++            f"{len(result['intentional_divergences'])}"
++        )
+     return 0
+
+
+diff --git a/benchmarks/data/ko_differential.json b/benchmarks/data/ko_differential.json
+index 182f910..f681cd2 100644
+--- a/benchmarks/data/ko_differential.json
++++ b/benchmarks/data/ko_differential.json
+@@ -33,5 +33,6 @@
+       "source": "12시 12분",
+       "expected_jamo": "열두시 십이분"
+     }
+-  ]
++  ],
++  "intentional_divergences": []
+ }
+diff --git a/docs/api/korean.md b/docs/api/korean.md
+index a739221..b8195d3 100644
+--- a/docs/api/korean.md
++++ b/docs/api/korean.md
+@@ -1,24 +1,78 @@
+ # Korean API
+
+-KoreanG2P applies g2pK phonological rules and optional morphology to prepared Korean
+-text. It does not convert Arabic numerals, Latin words, abbreviations, units, or
+-currencies. Those semantics must be prepared before calling the frontend.
++`KoreanG2P` is a local g2pkc-compatible Korean frontend. It applies Korean pronunciation
++rules, idiom exceptions, number conversion, optional morphology, and CMUdict-backed Latin
++pronunciation. It does not import or require Spokenform.
++
++The built-in number and idiom rules preserve g2pkc compatibility. For context-sensitive
++written semantics such as currency, quantities, dates, times, and identifiers, use Spokenform
++before phonemization. The frontend keeps the g2pkc number path for cases that are not prepared
++externally.
+
+ ```python
+ from kokorog2p.ko import KoreanG2P
+
+-g2p = KoreanG2P(use_dict=False)
++g2p = KoreanG2P(morphology="off", lexicons=())
+ print(g2p.phonemize("안녕하세요"))
+ ```
+
+-Install `kokorog2p[ko-mecab]` only when morphology/POS analysis is required. The core
+-Korean frontend has no Spokenform or semantic-preparation dependency.
++## Output contract
++
++The default `output="model"` encodes against the Kokoro 82M v1.0 Korean tokenizer contract
++and defaults to voice `jf_alpha`. Unsupported output symbols raise an error instead of being
++dropped. Use `output="jamo"` for the intermediate Korean spelling or `output="ipa"` for IPA.
++The model profile is `kokoro-1.0`.
++
++## Pronunciation options
++
++`descriptive=True` selects descriptive pronunciation rules. `group_vowels=True` merges the
++configured similar vowel pairs. `to_syl=True` composes Jamo output into Hangul syllables.
++These options affect Korean pronunciation output and do not change the Kokoro vocabulary.
++
++Hanja is not converted. Inputs containing Hanja may remain unsupported by the selected model
++vocabulary.
++
++## Morphology
++
++`morphology` accepts `"auto"`, `"required"`, or `"off"`. Auto prefers `python-mecab-ko`, then
++tries the `mecab-ko` adapter, and warns before falling back to morphology-free rules when
++neither is installed. Required raises an import error if neither backend is available. Off
++never initializes a morphology backend. The optional `kokorog2p[ko-mecab]` extra installs
++`python-mecab-ko`.
++
++`use_dict` and `use_mecab` are deprecated compatibility arguments. Use `morphology="off"`
++or `morphology="required"` instead. `use_spacy` and `spacy_model` are accepted for shared
++factory compatibility, but Korean does not load spaCy. Shared eSpeak and Goruut fallback
++options do not select Korean pronunciation backends. Unsupported Korean-specific keyword
++arguments, including `load_silver` and `load_gold`, raise `TypeError`.
++
++## Latin input and CMUdict
+
+-The default isolated-word fast path consults provisioned Lexphon `ko:lexhint` data
+-before falling back to sentence-level g2pK rules. Korean LexHint data is not bundled or
+-downloaded by KokoroG2P:
++The `kokorog2p[ko]` extra installs `jamo` and NLTK. The NLTK CMUdict corpus is separate and is
++loaded only when input contains Latin text that needs dictionary pronunciation. Provision it
++explicitly when required:
++
++```bash
++python -m nltk.downloader cmudict
++```
++
++KokoroG2P does not download the corpus at runtime. Pure Hangul use does not require CMUdict.
++
++## LexHint and benchmarks
++
++The default isolated-word fast path consults provisioned Lexphon `ko:lexhint` data before
++falling back to sentence-level g2pk rules. Korean LexHint data is not bundled or downloaded:
+
+ ```bash
+ lexphon data install ko:lexhint
+ lexphon data verify ko:lexhint
+ ```
++
++See the [Korean benchmark guide](https://github.com/buchwandler/kokorog2p/blob/main/benchmarks/KOREAN_DATASET.md)
++for reproducible compatibility and performance measurements. eSpeak is not a Korean comparison
++backend. See [Korean provenance](https://github.com/buchwandler/kokorog2p/blob/main/kokorog2p/ko/README.md)
++for source lineage and local adaptations.
++
++Optional comparison adapters are isolated from the runtime default. Install
++`kokorog2p[ko-benchmark]` to provision candidate KSS, Pecab, ko-speech-tools, and mecab-ko
++integrations used by differential benchmarks.
+diff --git a/docs/index.md b/docs/index.md
+index abd0ec6..723c0de 100644
+--- a/docs/index.md
++++ b/docs/index.md
+@@ -5,11 +5,13 @@ The core accepts prepared, speakable text and an explicit language.
+
+ ## Responsibility boundary
+
+-KokoroG2P owns tokenization, phonological normalization, language routing requested by
+-the caller, annotations, overrides, and phoneme/model output. It does not verbalize
+-numbers, abbreviations, units, currencies, dates, URLs, or other written semantics.
+-Applications may prepare those forms with an external tool such as Spokenform before
+-calling `phonemize_prepared()`.
++KokoroG2P owns tokenization, phonological normalization, language routing requested by the
++caller, annotations, overrides, and phoneme/model output. Most frontends consume prepared
++text. The Korean g2pkc compatibility path also retains limited number, idiom, and Latin
++pronunciation behavior, but it is not a general semantic normalizer.
++
++Applications can use an external tool such as Spokenform for context-sensitive semantic
++preparation before calling `phonemize_prepared()`.
+
+ ## Quick start
+
+diff --git a/docs/installation.md b/docs/installation.md
+index f5085e7..5c7035b 100644
+--- a/docs/installation.md
++++ b/docs/installation.md
+@@ -8,9 +8,11 @@ Install the prepared-text G2P pipeline:
+ python -m pip install kokorog2p
+ ```
+
+-KokoroG2P does not expand written semantics such as numbers, abbreviations, units,
+-currencies, dates, or URLs. Prepare those forms in the calling application before
+-phonemization.
++Most KokoroG2P frontends do not expand written semantics such as numbers, abbreviations,
++units, currencies, dates, or URLs. The Korean g2pkc frontend retains limited number, idiom,
++and Latin pronunciation compatibility. Use Spokenform for broader context-sensitive
++preparation before phonemization.
++
+
+ The default English and French dictionary layers are external Lexphon data. Provision
+ them explicitly when dictionary lookup is needed:
+@@ -37,6 +39,16 @@ python -m pip install "kokorog2p[hi]"
+ python -m pip install "kokorog2p[goruut]"
+ ```
+
++
++### Korean resources
++
++Install `kokorog2p[ko]` for the Korean frontend. This installs NLTK but not its CMUdict corpus.
++Pure Hangul works without CMUdict. Latin-containing Korean input that needs dictionary
++pronunciation requires explicit provisioning with `python -m nltk.downloader cmudict`. The
++runtime never downloads the corpus. Install `kokorog2p[ko-mecab]` only when morphology is
++needed. Hanja conversion is not supported. Install `kokorog2p[ko-benchmark]` only when running
++optional comparisons against external Korean frontends.
++
+ ### Direct eSpeak runtime
+
+ `backend="espeak"` uses the core `espeakng-runtime` adapter. Install
+diff --git a/docs/languages.md b/docs/languages.md
+index 90118f4..9446ebe 100644
+--- a/docs/languages.md
++++ b/docs/languages.md
+@@ -2,7 +2,8 @@
+
+ KokoroG2P provides language-specific phonological frontends over a common prepared-text
+ pipeline. Select the language explicitly with `phonemize_prepared()` or `get_g2p()`.
+-Written-to-spoken semantic preparation is outside every frontend.
++Most frontends consume prepared text. Korean g2pkc retains limited number, idiom, and Latin
++pronunciation compatibility, but it does not provide broad semantic preparation.
+
+ ## Common contract
+
+@@ -12,11 +13,12 @@ from kokorog2p import phonemize_prepared
+ result = phonemize_prepared("Bonjour le monde", language="fr")
+ ```
+
+-All frontends preserve prepared input and expose token-level phonemes. Numbers,
+-quantities, dates, times, currencies, units, abbreviations, and URLs must be prepared by
+-the calling application. Language switching is also explicit: use `OverrideSpan` or
+-annotation language metadata for a known foreign span. No generic automatic detector is
+-included.
++All frontends preserve input and expose token-level phonemes. For most languages, numbers,
++quantities, dates, times, currencies, units, abbreviations, and URLs must be prepared by the
++calling application. Korean has a limited g2pkc compatibility path for common numbers and
++pronunciation exceptions. Use Spokenform for broader context-sensitive preparation. Language
++switching is explicit through `OverrideSpan` or annotation metadata. No generic automatic
++detector is included.
+
+ ## Native and dictionary frontends
+
+diff --git a/kokorog2p/ko/README.md b/kokorog2p/ko/README.md
+index d5bcc0d..9abcb72 100644
+--- a/kokorog2p/ko/README.md
++++ b/kokorog2p/ko/README.md
+@@ -10,8 +10,8 @@ used by 5Hyeons/StyleTTS2. Its rule lineage originates in
+ - Branch: `vocos`
+ - Source revision: `a895e5bff1d7a22dff2f2d32dafb7c4c4e0ee4b7`
+ - Data path: `g2pK/g2pkc/table.csv`
+-- `table.csv` SHA-256:
+-  `61aca8535fd75f16ca71df59bc5eeab625073edfd50732fda3f12b30ccade31f`
++- Upstream `table.csv` SHA-256 (source bytes): `61aca8535fd75f16ca71df59bc5eeab625073edfd50732fda3f12b30ccade31f`
++- Local `table.csv` SHA-256 (UTF-8 BOM, LF line endings, trailing newline): `5917f4baaf80af9e7692f971280a15b79f873c7e5ef3a0ed4b508f2db1d19e9f`
+ - Default Kokoro model tokenizer:
+   <https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/blob/main/tokenizer.json>
+ - Tokenizer SHA-256: `77a02c8e164413299b4b4c403b14f8e0e1c1b727db4d46a09d6327b861060a34`
+@@ -24,3 +24,22 @@ not require them.
+ The copied rule data retains its upstream Apache-2.0 provenance. This document records
+ source identity and local changes; the repository's license and notice files apply to
+ distribution.
++
++## Additional source lineage
++
++The local `english.py`, `numerals.py`, and `data/idioms.py` modules adapt the corresponding
++English pronunciation, number, and pronunciation-exception behavior from
++[Kyubyong/g2pK](https://github.com/kyubyong/g2pK). The local `g2pk.py` pipeline keeps the
++upstream-compatible `link1`, `link2`, and `link4` rules. `link3` is intentionally omitted for
++Kokoro compatibility.
++
++The `[ko]` extra installs `jamo` and NLTK. NLTK does not provision its CMUdict corpus; users
++must install it explicitly for Latin input. No corpus download occurs during G2P construction
++or phonemization. The optional `[ko-mecab]` extra installs `python-mecab-ko`; the independent
++`mecab-ko` adapter is used when that package is separately available.
++
++Korean model output follows the Kokoro 82M v1.0 tokenizer contract recorded above and defaults
++to voice `jf_alpha`. Hanja conversion is not implemented or claimed. See
++[`docs/api/korean.md`](../../docs/api/korean.md) for API behavior and
++[`benchmarks/KOREAN_DATASET.md`](../../benchmarks/KOREAN_DATASET.md) for benchmark limits and
++commands.
+diff --git a/kokorog2p/ko/data/idioms.py b/kokorog2p/ko/data/idioms.py
+new file mode 100644
+index 0000000..81ac8b0
+--- /dev/null
++++ b/kokorog2p/ko/data/idioms.py
+@@ -0,0 +1,401 @@
++"""
++Korean idioms and special replacements.
++Converted from idioms.txt
++Each line should be considered prior to others.
++Each replacement follows [str1]===[str2] format where str2 replaces str1.
++These are processed through regular expression.
++
++Original source: https://github.com/kyubyong/g2pK
++"""
++
++# Format: List of tuples (pattern, replacement)
++# These will be processed as regex substitutions
++IDIOMS = [
++    # 12항 예외
++    ("갇혀", "가쳐"),
++    ("갇히", "가치"),
++    ("갇혔", "가쳤"),
++    # 17항 예외
++    ("곧이어", "고디어"),
++    # 20항 예외
++    ("의견란", "의견난"),
++    ("임진란", "임진난"),
++    ("생산량", "생산냥"),
++    ("결단력", "결딴녁"),
++    ("단력", "단녁"),
++    ("표현력", "표현녁"),
++    ("공권력", "공꿘녁"),
++    ("동원령", "동원녕"),
++    ("상견례", "상견녜"),
++    ("횡단로", "횡단노"),
++    ("이원론", "이원논"),
++    ("입원료", "이붠뇨"),
++    ("구근류", "구근뉴"),
++    ("향신료", "향신뇨"),
++    ("낙관론", "낙관논"),
++    ("자본력", "자본녁"),
++    # 26항 처리
++    ("갈등", "갈뜽"),
++    ("발동", "발똥"),
++    ("절도", "절또"),
++    ("말살", "말쌀"),
++    ("불소", "불쏘"),
++    ("일시", "일씨"),
++    ("갈증", "갈쯩"),
++    ("물질", "물찔"),
++    ("발전", "발쩐"),
++    ("몰상식", "몰쌍식"),
++    ("불세출", "불쎄출"),
++    # 27항 처리
++    ("할걸", "할껄"),
++    ("할밖에", "할빠께"),
++    ("할세라", "할쎄라"),
++    ("할수록", "할쑤록"),
++    ("할지라도", "할찌라도"),
++    ("할지언정", "할찌언정"),
++    ("할진대", "할찐대"),
++    # 28항 처리
++    ("문고리", "문꼬리"),
++    ("눈동자", "눈똥자"),
++    ("신바람", "신빠람"),
++    ("손재주", "손째주"),
++    ("길가", "길까"),
++    ("물동이", "물똥이"),
++    ("발바닥", "발빠닥"),
++    ("굴속", "굴쏙"),
++    ("술잔", "술짠"),
++    ("바람결", "바람껼"),
++    ("그믐달", "그믐딸"),
++    ("아침밥", "아침빱"),
++    ("강가", "강까"),
++    ("초승달", "초승딸"),
++    ("등불", "등뿔"),
++    ("창살", "창쌀"),
++    ("강줄기", "강쭐기"),
++    # 29항 처리
++    ("솜이불", "솜니불"),
++    ("홑이불", "혼니불"),
++    ("막일", "망닐"),
++    ("삯일", "상닐"),
++    ("맨입", "맨닙"),
++    ("꽃잎", "꼰닙"),
++    ("내복약", "내봉냑"),
++    ("색연필", "생년필"),
++    ("직행열차", "지캥녈차"),
++    ("늑막염", "능망념"),
++    ("콩엿", "콩녇"),
++    ("담요", "담뇨"),
++    ("눈요기", "눈뇨기"),
++    # 29항 처리
++    ("영업용", "영엄뇽"),
++    ("식용유", "시굥뉴"),
++    ("국민윤리", "궁민뉼리"),
++    ("밤윳", "밤뉻"),
++    ("이죽이죽", "이중니죽"),
++    ("야금야금", "야금냐금"),
++    ("검열", "검녈"),
++    ("욜랑욜랑", "욜랑뇰랑"),
++    ("들일", "들릴"),
++    ("솔잎", "솔립"),
++    ("설익다", "설릭따"),
++    ("물약", "물략"),
++    ("불여우", "불려우"),
++    ("서울역", "서울력"),
++    ("물엿", "물렫"),
++    ("휘발유", "휘발류"),
++    ("유들유들", "유들류들"),
++    ("한일", "한닐"),
++    ("옷입다", "온닙따"),
++    ("서른여섯", "서른녀섯"),
++    ("3연대", "삼년대"),
++    ("먹은엿", "머근녓"),
++    ("할일", "할릴"),
++    ("잘입다", "잘립따"),
++    ("스물여섯", "스물려섯"),
++    ("1연대", "일련대"),
++    ("먹을엿", "머글렷"),
++    ("6·25", "유기오"),
++    ("3·1절", "사밀쩔"),
++    ("송별연", "송벼련"),
++    ("등용문", "등용문"),
++    # 30-1항 처리
++    ("냇가", "내까"),
++    ("샛길", "새낄"),
++    ("빨랫돌", "빨래똘"),
++    ("콧등", "코뜽"),
++    ("깃발", "기빨"),
++    ("대팻밥", "대패빱"),
++    ("햇살", "해쌀"),
++    ("뱃속", "배쏙"),
++    ("뱃전", "배쩐"),
++    ("고갯짓", "고개찓"),
++    # 30-2항 처리
++    ("콧날", "콘날"),
++    ("아랫니", "아랜니"),
++    ("툇마루", "퇸마루"),
++    ("뱃머리", "밴머리"),
++    # 30-3항 처리
++    ("베갯잇", "베갠닛"),
++    ("깻잎", "깬닢"),
++    ("풀잎", "풀맆"),
++    ("나뭇잎", "나문닢"),
++    ("도리깻열", "도리깬녈"),
++    ("허드렛일", "허드렛닐"),
++    ("뒷윷", "뒨늋"),
++    # 단위
++    ("ml", "밀리리터"),
++    ("km", "킬로미터"),
++    ("cm", "센치미터"),
++    ("mm", "밀리미터"),
++    ("kg", "킬로그램"),
++    ("mg", "밀리그램"),
++    ("mp3", "엠피쓰리"),
++    ("%", "퍼센트"),
++    ("jpeg", "제이펙"),
++    ("mp4", "엠피포"),
++    # 숫자 예외
++    ("1번째", "첫번째"),
++    ("10월", "시월"),
++    ("6월", "유월"),
++    ("119", "일릴구"),
++    ("일일구", "일릴구"),
++    ("여덟마리", "여덜마리"),
++    ("스물여덟", "스물^여덟"),
++    ("서른여섯", "서른녀섯"),
++    ("십육", "심뉵"),
++    ("씹육", "씸뉵"),
++    ("백육", "뱅뉵"),
++    ("빽육", "뺑뉵"),
++    ("억육", "억^육"),
++    ("만 원", "만원"),
++    ("억 원", "억원"),
++    # ㅅ -> ㅆ
++    ("소셜", "쏘셜"),
++    ("밀수", "밀쑤"),
++    ("필수", "필쑤"),
++    ("철수", "철쑤"),
++    ("출소", "출쏘"),
++    ("일상", "일쌍"),
++    ("출신", "출씬"),
++    ("물살", "물쌀"),
++    ("물산", "물싼"),
++    ("서칭", "써칭"),
++    ("서핑", "써핑"),
++    ("서퍼", "써퍼"),
++    ("센터", "쎈터"),
++    ("가능성", "가능썽"),
++    ("생산성", "생산썽"),
++    ("야생성", "야생썽"),
++    ("투명성", "투명썽"),
++    ("안전성", "안전썽"),
++    ("활동성", "활동썽"),
++    ("정체성", "정체썽"),
++    ("불확실성", "불확씰썽"),
++    ("사실상", "사실쌍"),
++    ("열심히", "열씸히"),
++    ("서비스", "써비쓰"),
++    ("프랑스", "프랑쓰"),
++    ("원피스", "원피쓰"),
++    ("투피스", "투피쓰"),
++    ("텍사스", "텍싸쓰"),
++    ("프린스", "프린쓰"),
++    ("알프스", "알프쓰"),
++    ("마르크스", "마르크쓰"),
++    ("프린세스", "프린쎄쓰"),
++    ("피타고라스", "피타고라쓰"),
++    ("로스앤젤레스", "로쓰엔젤레쓰"),
++    ("아우구스투스", "아우구쓰투쓰"),
++    ("사우디", "싸우디"),
++    ("사이버", "싸이버"),
++    ("사이드", "싸이드"),
++    ("사이트", "싸이트"),
++    ("사이즈", "싸이즈"),
++    ("샐러드", "쌜러드"),
++    ("샌드위치", "쌘드위치"),
++    ("샌프란시스코", "쌘프란씨스코"),
++    # ㅈ -> ㅉ
++    ("출전", "출쩐"),
++    ("결정", "결쩡"),
++    ("열정", "열쩡"),
++    ("염증", "염쯩"),
++    ("멸종", "멸쫑"),
++    ("점프", "쩜프"),
++    ("실제", "실쩨"),
++    ("일제", "일쩨"),
++    ("돌진", "돌찐"),
++    ("부활절", "부활쩔"),
++    ("일기장", "일기짱"),
++    ("맥주잔", "맥쭈짠"),
++    ("소주잔", "쏘주짠"),
++    ("궁금증", "궁금쯩"),
++    ("일주일", "일쭈일"),
++    ("솔직히", "솔찍히"),
++    # ㄱ -> ㄲ
++    ("인기", "인끼"),
++    ("손길", "손낄"),
++    ("발길", "발낄"),
++    ("눈길", "눈낄"),
++    ("물길", "물낄"),
++    ("불길", "불낄"),
++    ("땅굴", "땅꿀"),
++    ("사건", "사껀"),
++    ("조건", "조껀"),
++    ("성격", "성껵"),
++    ("평가", "평까"),
++    ("물감", "물깜"),
++    ("기권", "기꿘"),
++    ("채권", "채꿘"),
++    ("게임", "께임"),
++    ("정치권", "정치꿘"),
++    ("대기권", "대기꿘"),
++    ("지상권", "지상꿘"),
++    ("항공권", "항공꿘"),
++    ("소유권", "소유꿘"),
++    ("선수권", "선수꿘"),
++    ("수도권", "수도꿘"),
++    ("유권자", "유꿘자"),
++    ("차관급", "차관끕"),
++    ("장관급", "장관끕"),
++    ("낙찰가", "낙찰까"),
++    ("액면가", "액면까"),
++    ("손가락", "손까락"),
++    ("발가락", "발까락"),
++    ("줄넘기", "줄넘끼"),
++    ("고양이과", "고양이꽈"),
++    ("바랄게", "바랄께"),
++    # ㄷ -> ㄸ
++    ("댐", "땜"),
++    ("일단", "일딴"),
++    ("몇 달", "멷 딸"),
++    ("몰두", "몰뚜"),
++    ("열대야", "열때야"),
++    ("달러", "딸러"),
++    ("수술대", "수술때"),
++    # ㅂ -> ㅃ
++    ("기법", "기뻡"),
++    ("헌법", "헌뻡"),
++    ("선거법", "선거뻡"),
++    ("불빛", "불삧"),
++    ("손바닥", "손빠닥"),
++    ("발바닥", "발빠닥"),
++    # 연음법칙 예외
++    ("수륙양용", "수륙^양용"),
++    ("유럽연합", "유럽^연합"),
++    ("지하철역", "지하철력"),
++    ("액션영화", "액션^영화"),
++    ("물심양면", "물씸^양면"),
++    ("인산인해", "인산^인해"),
++    ("신혼여행", "신혼^여행"),
++    ("통근용", "통근뇽"),
++    ("상업용", "상업^용"),
++    ("장식용", "장식^용"),
++    ("선전용", "선전^용"),
++    ("저격용", "저격^용"),
++    ("농업용", "농업^용"),
++    ("개인용", "개인뇽"),
++    ("겨울용", "겨울룡"),
++    ("여름용", "여름^용"),
++    ("생활용품", "생활^용품"),
++    ("든요", "든^요"),
++    ("제발요", "제발^요"),
++    ("잠을요", "잠을^요"),
++    ("그럼요", "그럼^요"),
++    ("만요", "만뇨"),
++    ("연구", "^연구"),
++    ("연맹", "^연맹"),
++    ("연합", "^연합"),
++    ("영화", "^영화"),
++    ("의상", "^의상"),
++    ("야구", "^야구"),
++    ("위원회", "^위원회"),
++    ("뒷얘기", "뒷^얘기"),
++    ("웬일", "웬닐"),
++    ("별일", "별릴"),
++    ("팜유", "팜뉴"),
++    # 된소리되기 예외
++    ("광장", "^광장"),
++    ("과일", "^과일"),
++    # 할 + ㄱ
++    ("할지", "할찌"),
++    ("할 지", "할 찌"),
++    ("할경우", "할꼉우"),
++    ("할 경우", "할 꼉우"),
++    ("할것", "할껏"),
++    ("할 것", "할 껏"),
++    ("할거", "할꺼"),
++    ("할 거", "할 꺼"),
++    ("할겁", "할껍"),
++    ("할 겁", "할 껍"),
++    ("할걸", "할껄"),
++    ("할 걸", "할 껄"),
++    ("할게", "할께"),
++    # 줄 + ㄱ
++    ("줄경우", "줄꼉우"),
++    ("줄 경우", "줄 꼉우"),
++    ("줄게", "줄께"),
++    ("줄거리", "줄^거리"),
++    ("길거리", "길꺼리"),
++    ("줄거", "줄꺼"),
++    ("줄 거", "줄 꺼"),
++    ("줄겁", "줄껍"),
++    ("줄 겁", "줄 껍"),
++    ("줄것", "줄껏"),
++    ("줄 것", "줄 껏"),
++    # 볼 + ㄱ
++    ("볼게", "볼께"),
++    ("볼 게", "볼 께"),
++    ("볼거", "볼꺼"),
++    ("볼 거", "볼 꺼"),
++    ("볼겁", "볼껍"),
++    ("볼 겁", "볼 껍"),
++    ("볼것", "볼껏"),
++    ("볼 것", "볼 껏"),
++    # 탈 + ㄱ
++    ("탈게", "탈께"),
++    ("탈거", "탈꺼"),
++    ("탈 거", "탈 꺼"),
++    ("탈겁", "탈껍"),
++    ("탈 겁", "탈 껍"),
++    ("탈것", "탈껏"),
++    ("탈 것", "탈 껏"),
++    ("탈길", "탈낄"),
++    # 될 + ㄱ
++    ("될거", "될꺼"),
++    ("될지", "될찌"),
++    ("될 거", "될 꺼"),
++    ("될 지", "될 찌"),
++    ("될겁", "될껍"),
++    ("될 겁", "될 껍"),
++    ("될것", "될껏"),
++    ("될 것", "될 껏"),
++    # 릴 + ㄱ
++    ("릴 것", "릴 껏"),
++    ("릴 겁", "릴 껍"),
++    # 올 + ㄱ
++    ("올거", "올꺼"),
++    ("올 거", "올 꺼"),
++    # 을 + ㄱ
++    ("을거", "을꺼"),
++    ("을겁", "을껍"),
++    ("을 겁", "을 껍"),
++    ("을것", "을껏"),
++    ("을 것", "을 껏"),
++    # 것 + ㄱ
++    ("것 같", "것 깥"),
++    # 못 + ㅎ
++    ("못 할", "모 탈"),
++    # 특수 단어
++    ("예요", "에요"),
++    ("코로나19", "코로나일구"),
++    ("코로나 19", "코로나 일구"),
++    ("사회적 거리두기", "사회적 ^거리두기"),
++    ("사회적 거리 두기", "사회적 ^거리 두기"),
++    ("3D", "쓰리디"),
++    ("FluentT", "플루언트"),
++    ("Fluentt", "플루언트"),
++    ("fluentT", "플루언트"),
++    ("fluentt", "플루언트"),
++    ("솔루션", "쏠루션"),
++    # 의 -> 이 예외
++    ("국회의사당", "국회^의사당"),
++]
+diff --git a/kokorog2p/ko/english.py b/kokorog2p/ko/english.py
+new file mode 100644
+index 0000000..97d16a7
+--- /dev/null
++++ b/kokorog2p/ko/english.py
+@@ -0,0 +1,204 @@
++"""
++Convert English to Hangul
++https://github.com/kyubyong/g2pK
++"""
++
++import re
++
++from .utils import adjust, compose, reconstruct, to_choseong, to_jongseong, to_jungseong
++
++eng2kor = {
++    "A": "에이",
++    "B": "비",
++    "C": "씨",
++    "D": "디",
++    "E": "이",
++    "F": "에프",
++    "G": "지",
++    "H": "에이치",
++    "I": "아이",
++    "J": "제이",
++    "K": "케이",
++    "L": "엘",
++    "M": "엠",
++    "N": "엔",
++    "O": "오",
++    "P": "피",
++    "Q": "큐",
++    "R": "알",
++    "S": "에스",
++    "T": "티",
++    "U": "유",
++    "V": "브이",
++    "W": "더블유",
++    "X": "엑스",
++    "Y": "와이",
++    "Z": "지",
++}
++
++
++def word_to_hangul(word):
++    ret = ""
++    for alpha in word:
++        ret += eng2kor[alpha]
++    return ret
++
++
++def convert_eng(string, cmu):
++    """Convert a string such that English words inside are turned into Hangul.
++    string: input string.
++    cmu: cmu dict object.
++
++    >>> convert_eng("그 사람 좀 old school이야", cmu)
++    그 사람 좀 올드 스쿨이야
++    """
++    eng_words = list(set(re.findall("[A-Za-z]+", string)))
++    for eng_word in sorted(eng_words, key=len, reverse=True):
++        if eng_word.isupper() or (eng_word.lower() not in cmu):
++            ret = word_to_hangul(eng_word.upper())
++            string = string.replace(eng_word, ret)
++            continue
++
++        word = eng_word.lower()
++        arpabets = cmu[word][0]  # https://en.wikipedia.org/wiki/ARPABET
++        phonemes = adjust(arpabets)
++        ret = ""
++        for i in range(len(phonemes)):
++            p = phonemes[i]  # phoneme
++            p_prev = phonemes[i - 1] if i > 0 else "^"
++            p_next = phonemes[i + 1] if i < len(phonemes) - 1 else "$"
++            p_next2 = phonemes[i + 1] if i < len(phonemes) - 2 else "$"
++
++            # desginated sets
++            short_vowels = ("AE", "AH", "AX", "EH", "IH", "IX", "UH")
++            vowels = "AEIOUY"
++            consonants = "BCDFGHJKLMNPQRSTVWXZ"
++            syllable_final_or_consonants = "$BCDFGHJKLMNPQRSTVWXZ"
++
++            # 외래어 표기법 https://ko.dict.naver.com/help.nhn?page=4-1-3-1#dtl_cts
++            #  1항. 무성 파열음 ([p], [t], [k])
++            # 1. 짧은 모음 다음의 어말 무성 파열음([p], [t], [k])은 받침으로 적는다.
++            # 2. 짧은 모음과 유음·비음([l], [r], [m], [n]) 이외의 자음 사이에 오는
++            # 무성 파열음([p], [t], [k])은 받침으로 적는다.
++            # 3. 위 경우 이외의 어말과 자음 앞의 [p], [t], [k]는 '으'를 붙여 적는다.
++
++            if p in "PTK":
++                if (
++                    p_prev[:2] in short_vowels
++                    and p_next == "$"
++                    or p_prev[:2] in short_vowels
++                    and p_next[0] not in "AEIOULRMN"
++                ):  # 1
++                    ret += to_jongseong(p)
++                elif p_next[0] in "$BCDFGHJKLMNPQRSTVWXYZ":  # 3
++                    ret += to_choseong(p)
++                    ret += "ᅳ"
++                else:
++                    ret += to_choseong(p)
++
++            # 2항. 유성 파열음([b], [d], [g])
++            # 어말과 모든 자음 앞에 오는 유성 파열음은 '으'를 붙여 적는다.
++            elif p in "BDG":
++                ret += to_choseong(p)
++                if p_next[0] in syllable_final_or_consonants:
++                    ret += "ᅳ"
++
++            # 3항. 마찰음([s], [z], [f], [v], [θ], [ð], [ʃ], [ʒ])
++            # 1. 어말 또는 자음 앞의 [s], [z], [f], [v], [θ], [ð]는 '으'를 붙여 적는다.
++            # 2. 어말의 [ʃ]는 '시'로 적고, 자음 앞의 [ʃ]는 '슈'로,
++            # 모음 앞의 [ʃ]는 뒤따르는 모음에 따라
++            # '샤', '섀', '셔', '셰', '쇼', '슈', '시'로 적는다.
++            # 3. 어말 또는 자음 앞의 [ʒ]는 '지'로 적고, 모음 앞의 [ʒ]는 'ㅈ'으로 적는다.
++            elif p in ("S", "Z", "F", "V", "TH", "DH", "SH", "ZH"):
++                ret += to_choseong(p)
++
++                if p in ("S", "Z", "F", "V", "TH", "DH"):  # 1
++                    if p_next[0] in syllable_final_or_consonants:
++                        ret += "ᅳ"
++                elif p == "SH":  # 2
++                    if p_next[0] in "$":
++                        ret += "ᅵ"
++                    elif p_next[0] in consonants:
++                        ret += "ᅲ"
++                    else:
++                        ret += "Y"
++                elif p == "ZH":  # 3
++                    if p_next[0] in syllable_final_or_consonants:
++                        ret += "ᅵ"
++
++            # 4항. 파찰음([ʦ], [ʣ], [ʧ], [ʤ])
++            # 1. 어말 또는 자음 앞의 [ʦ], [ʣ]는 '츠', '즈'로 적고,
++            # [ʧ], [ʤ]는 '치', '지'로 적는다.
++            # 2. 모음 앞의 [ʧ], [ʤ]는 'ㅊ', 'ㅈ'으로 적는다.
++            elif p in (
++                "TS",
++                "DZ",
++                "CH",
++                "JH",
++            ):
++                ret += to_choseong(p)  # 2
++
++                if p_next[0] in syllable_final_or_consonants:  # 1
++                    if p in ("TS", "DZ"):
++                        ret += "ᅳ"
++                    else:
++                        ret += "ᅵ"
++
++            # 5항. 비음([m], [n], [ŋ])
++            # 1. 어말 또는 자음 앞의 비음은 모두 받침으로 적는다.
++            # 2. 모음과 모음 사이의 [ŋ]은 앞 음절의 받침 'ㆁ'으로 적는다.
++            elif p in ("M", "N", "NG"):
++                if p in "MN" and p_next[0] in vowels:
++                    ret += to_choseong(p)
++                else:
++                    ret += to_jongseong(p)
++
++            # 6항. 유음([l])
++            # 1. 어말 또는 자음 앞의 [l]은 받침으로 적는다.
++            # 2. 어중의 [l]이 모음 앞에 오거나,
++            # 모음이 따르지 않는 비음([m], [n]) 앞에 올 때에는 'ㄹㄹ'로 적는다.
++            # 3. 다만, 비음([m], [n]) 뒤의 [l]은 모음 앞에 오더라도 'ㄹ'로 적는다.
++            elif p == "L":
++                if p_prev == "^":  # initial
++                    ret += to_choseong(p)
++                elif p_next[0] in "$BCDFGHJKLPQRSTVWXZ":  # 1
++                    ret += to_jongseong(p)
++                elif p_prev in "MN":  # 3
++                    ret += to_choseong(p)
++                elif p_next[0] in vowels:  # 2
++                    ret += "ᆯᄅ"
++                elif p_next in "MN" and p_next2[0] not in vowels:  # 2
++                    ret += "ᆯ르"
++
++            # custom
++            elif p == "ER":
++                if p_prev[0] in vowels:
++                    ret += "ᄋ"
++                ret += to_jungseong(p)
++                if p_next[0] in vowels:
++                    ret += "ᄅ"
++            elif p == "R":
++                if p_next[0] in vowels:
++                    ret += to_choseong(p)
++
++            # 8항. 중모음1) ([ai], [au], [ei], [ɔi], [ou], [auə])
++            # 중모음은 각 단모음의 음가를 살려서 적되,
++            # [ou]는 '오'로, [auə]는 '아워'로 적는다.
++            elif p[0] in "AEIOU":
++                ret += to_jungseong(p)
++
++            else:
++                ret += to_choseong(p)
++
++        ret = reconstruct(ret)
++        ret = compose(ret)
++        ret = re.sub("[\u1100-\u11ff]", "", ret)  # remove hangul jamo
++        string = string.replace(eng_word, ret)
++    return string
++
++
++if __name__ == "__main__":
++    from nltk.corpus import cmudict
++
++    cmu = cmudict.dict()
++    print(convert_eng("오늘 학교에서 밥을 먹고 집에 와서 game을 했다", cmu))
+diff --git a/kokorog2p/ko/g2p.py b/kokorog2p/ko/g2p.py
+index ef3f87a..8397fb0 100644
+--- a/kokorog2p/ko/g2p.py
++++ b/kokorog2p/ko/g2p.py
+@@ -9,6 +9,7 @@ Copyright 2025 kokorog2p contributors
+ Licensed under the Apache License, Version 2.0
+ """
+
++import warnings
+ from collections.abc import Sequence
+ from typing import Literal
+
+@@ -44,6 +45,7 @@ class KoreanG2P(G2PBase):
+         use_spacy: bool = False,
+         spacy_model: str = "ko_core_news_sm",
+         use_dict: bool | None = None,
++        use_mecab: bool | None = None,
+         morphology: Literal["auto", "required", "off"] = "auto",
+         morphology_backend: str = "auto",
+         descriptive: bool = False,
+@@ -68,8 +70,10 @@ class KoreanG2P(G2PBase):
+             use_spacy: Reserved for API consistency. Korean uses g2pK backend
+                 for tokenization and phonemization.
+             spacy_model: Reserved for API consistency when use_spacy is enabled.
+-            use_dict: Whether to use MeCab dictionary for POS tagging.
+-                Defaults to True. If False, skips MeCab annotation.
++            use_dict: Deprecated compatibility flag. Use morphology="off" to disable
++                POS analysis or morphology="auto" to allow an optional backend.
++            use_mecab: Deprecated compatibility flag. True maps to required morphology;
++                False maps to morphology off.
+             group_vowels: If True, merge similar vowels (e.g., ㅐ->ㅔ).
+                 Defaults to False.
+             to_syl: If True, compose jamo back to syllables.
+@@ -89,8 +93,26 @@ class KoreanG2P(G2PBase):
+             raise ValueError("output must be 'model', 'jamo', or 'ipa'")
+         if model_profile != "kokoro-1.0":
+             raise ValueError("Only the 'kokoro-1.0' Korean model profile is supported")
++        if use_dict is not None:
++            warnings.warn(
++                "use_dict is deprecated; use the morphology option instead",
++                DeprecationWarning,
++                stacklevel=2,
++            )
+         if use_dict is False:
+             morphology = "off"
++        if use_mecab is not None:
++            warnings.warn(
++                "use_mecab is deprecated; use morphology='required' or 'off' instead",
++                DeprecationWarning,
++                stacklevel=2,
++            )
++            requested_morphology = "required" if use_mecab else "off"
++            if morphology not in ("auto", requested_morphology):
++                raise ValueError(
++                    "use_mecab conflicts with the explicit morphology option"
++                )
++            morphology = requested_morphology
+
+         self.morphology = morphology
+         self.morphology_backend = morphology_backend
+diff --git a/kokorog2p/ko/g2pk.py b/kokorog2p/ko/g2pk.py
+index fa37d40..e099d66 100644
+--- a/kokorog2p/ko/g2pk.py
++++ b/kokorog2p/ko/g2pk.py
+@@ -6,6 +6,9 @@ import re
+ import warnings
+
+ from jamo import h2j
++from .data.idioms import IDIOMS
++from .english import convert_eng
++from .numerals import convert_num
+
+ from .regular import link1, link2, link4
+ from .special import (
+@@ -47,6 +50,35 @@ class G2p:
+             morphology=morphology, morphology_backend=morphology_backend
+         )
+         self.table = parse_table()
++        self.idioms_list = IDIOMS
++        self._cmu = None
++
++    def idioms(self, string):
++        out = string
++        for pattern, replacement in self.idioms_list:
++            out = re.sub(pattern, replacement, out)
++        return out
++
++    @property
++    def cmu(self):
++        """Load CMUdict on first English conversion without downloading it."""
++        if self._cmu is None:
++            try:
++                from nltk.corpus import cmudict
++            except ImportError as exc:
++                raise LookupError(
++                    "NLTK CMUdict is required for Korean English conversion. "
++                    "Install it explicitly with: python -m pip install nltk "
++                    "then python -m nltk.downloader cmudict"
++                ) from exc
++            try:
++                self._cmu = cmudict.dict()
++            except LookupError as exc:
++                raise LookupError(
++                    "NLTK CMUdict is not installed. Install it explicitly with: "
++                    "python -m nltk.downloader cmudict"
++                ) from exc
++        return self._cmu
+
+     def get_mecab(self, morphology="auto", morphology_backend="auto"):
+         if morphology == "off":
+@@ -105,10 +137,16 @@ class G2p:
+
+         The caller must provide prepared, speakable text.
+         """
++        string = self.idioms(string)
++        if re.search(r"[A-Za-z]", string):
++            string = convert_eng(string, self.cmu)
++
+         # 3. annotate
+         if use_dict and self.mecab is not None:
+             string = annotate(string, self.mecab)
+
++        string = convert_num(string)
++
+         # 5. decompose
+         inp = h2j(string)
+
+diff --git a/kokorog2p/ko/numerals.py b/kokorog2p/ko/numerals.py
+new file mode 100644
+index 0000000..511747a
+--- /dev/null
++++ b/kokorog2p/ko/numerals.py
+@@ -0,0 +1,139 @@
++"""
++https://github.com/kyubyong/g2pK
++"""
++
++import re
++
++# This is a list of bound nouns preceded by pure Korean numerals.
++BOUND_NOUNS = (
++    "군데 권 개 그루 닢 두 마리 모 모금 뭇 발 발짝 방 번 벌 보루"
++    " 살 수 술 시 쌈 움큼 정 짝 채 척 첩 축 켤레 톨 통 가지 배 시간 살 명 줄 곳"
++)
++
++
++def process_num(num, sino=True):
++    """
++    Process a string looking like arabic number.
++    num: string. Consists of [0-9,]. e.g., 12,345
++    sino: boolean. If True, sino-Korean numerals, i.e., 일, 이, .. are considered.
++    Otherwise, pure Korean ones in their modifying forms
++    such as 한, 두, ... are returned.
++    단, 3자리 이상의 수는 반드시 sino로 적용
++    >>> process_num("123,456,789", sino=True)
++    일억이천삼백사십오만육천칠백팔십구
++
++    >>> process_num("123,456,789", sino=False)
++    일억이천삼백사십오만육천칠백여든아홉
++    """
++    num = re.sub(",", "", num)
++
++    if num == "0":
++        return "영"
++    if not sino and num == "20":
++        return "스무"
++
++    digits = "123456789"
++    names = "일이삼사오육칠팔구"
++    digit2name = {d: "^" + n for d, n in zip(digits, names, strict=False)}
++
++    modifiers = "한 두 세 네 다섯 ^여섯 일곱 ^여덟 아홉"
++    decimals = "열 스물 서른 마흔 쉰 예순 일흔 여든 아흔"
++    digit2mod = dict(zip(digits, modifiers.split(), strict=False))
++    digit2dec = dict(zip(digits, decimals.split(), strict=False))
++
++    spelledout = []
++    for i, digit in enumerate(num):
++        i = len(num) - i - 1
++        if sino or len(num) >= 3:
++            if i == 0:
++                name = digit2name.get(digit, "")
++            elif i == 1:
++                name = digit2name.get(digit, "") + "십"
++                name = name.replace("일십", "십")
++        else:
++            if i == 0:
++                name = digit2mod.get(digit, "")
++            elif i == 1:
++                name = digit2dec.get(digit, "")
++        if digit == "0":
++            if i % 4 == 0:
++                last_three = spelledout[-min(3, len(spelledout)) :]
++                if "".join(last_three) == "":
++                    spelledout.append("")
++                    continue
++            else:
++                spelledout.append("")
++                continue
++        if i == 2:
++            name = digit2name.get(digit, "") + "백"
++            name = name.replace("일백", "백")
++        elif i == 3:
++            name = digit2name.get(digit, "") + "천"
++            name = name.replace("일천", "천")
++        elif i == 4:
++            name = digit2name.get(digit, "") + "만"
++            name = name.replace("일만", "만")
++        elif i == 5:
++            name = digit2name.get(digit, "") + "십"
++            name = name.replace("일십", "십")
++        elif i == 6:
++            name = digit2name.get(digit, "") + "백"
++            name = name.replace("일백", "백")
++        elif i == 7:
++            name = digit2name.get(digit, "") + "천"
++            name = name.replace("일천", "천")
++        elif i == 8:
++            name = digit2name.get(digit, "") + "억"
++        elif i == 9:
++            name = digit2name.get(digit, "") + "십"
++        elif i == 10:
++            name = digit2name.get(digit, "") + "백"
++        elif i == 11:
++            name = digit2name.get(digit, "") + "천"
++        elif i == 12:
++            name = digit2name.get(digit, "") + "조"
++        elif i == 13:
++            name = digit2name.get(digit, "") + "십"
++        elif i == 14:
++            name = digit2name.get(digit, "") + "백"
++        elif i == 15:
++            name = digit2name.get(digit, "") + "천"
++        spelledout.append(name)
++
++    return "".join(elem for elem in spelledout)
++
++
++def convert_num(string):
++    """Convert a annotated string such that arabic numerals inside are spelled out.
++    >>> convert_num("우리 3시/B 10분/B에 만나자.")
++    우리 세시/B 십분/B에 만나자.
++    """
++
++    # Bound Nouns
++    tokens = set(re.findall("([\\d][\\d,]*)( ?[ㄱ-힣]+)?(?:/B)?", string))
++    for token in tokens:
++        num, bn = token
++        bn_s = bn.lstrip()
++        if bn_s in BOUND_NOUNS.split():
++            spelledout = process_num(num, sino=False)
++        else:
++            spelledout = process_num(num, sino=True)
++        string = string.replace(f"{num}{bn}", f"{spelledout}{bn_s}")
++
++    # digit by digit for remaining digits
++    digits = "0123456789"
++    names = "영일이삼사오육칠팔구"
++    for d, n in zip(digits, names, strict=False):
++        string = string.replace(d, "^" + n)
++
++    string = string.replace("십^육", "심뉵")
++    string = string.replace("백^육", "뱅뉵")
++
++    return string
++
++
++if __name__ == "__main__":
++    # test
++    print(process_num("123,456,789", sino=True))
++    print(process_num("123,456,789", sino=False))
++    print(convert_num("우리 3시/B 10분/B에 만나자."))
+diff --git a/tests/test_ko_contract.py b/tests/test_ko_contract.py
+index 6120feb..54fbf03 100644
+--- a/tests/test_ko_contract.py
++++ b/tests/test_ko_contract.py
+@@ -1,12 +1,15 @@
+ """Korean resource, representation, and model-contract regressions."""
+
+ import importlib.resources
++import sys
++import types
+
+ import pytest
+
+ pytest.importorskip("jamo")
+
+ from kokorog2p.ko import KoreanG2P
++from kokorog2p.ko.g2pk import G2p
+ from kokorog2p.ko.jamo_to_ipa import jamo_to_ipa
+ from kokorog2p.ko.model_profile import KOKORO_V1_VOICE, encode_for_model, model_vocab
+
+@@ -27,7 +30,7 @@ def test_jamo_to_ipa_preserves_coda_classes(text: str, ending: str) -> None:
+
+ @pytest.mark.parametrize("text", ["강", "안녕", "국", "밥", "옷", "강", "국"])
+ def test_model_output_matches_kokoro_v1_vocab(text: str) -> None:
+-    output = KoreanG2P(use_dict=False).phonemize(text)
++    output = KoreanG2P(morphology="off").phonemize(text)
+     assert set(output) <= model_vocab()
+     assert encode_for_model(output) == output
+
+@@ -39,7 +42,7 @@ def test_model_output_uses_explicit_lossy_symbols() -> None:
+
+
+ def test_default_korean_voice_is_jf_alpha() -> None:
+-    assert KoreanG2P(use_dict=False).voice == KOKORO_V1_VOICE == "jf_alpha"
++    assert KoreanG2P(morphology="off").voice == KOKORO_V1_VOICE == "jf_alpha"
+
+
+ def test_korean_morphology_off_is_deterministic() -> None:
+@@ -50,7 +53,7 @@ def test_korean_morphology_off_is_deterministic() -> None:
+
+ def test_unknown_korean_options_are_rejected() -> None:
+     with pytest.raises(TypeError, match="Unsupported KoreanG2P options"):
+-        KoreanG2P(use_dict=False, use_mecab=True)
++        KoreanG2P(unsupported_option=True, lexicons=())
+
+
+ def test_factory_forwards_korean_voice() -> None:
+@@ -69,9 +72,139 @@ def test_factory_forwards_korean_voice() -> None:
+         ("옷이", "오시"),
+         ("놓고", "노코"),
+         ("신라", "실라"),
++        ("먹는", "멍는"),
++        ("옷", "옫"),
++        ("앉다", "안다"),
++        ("갇혀", "가처"),
++        ("곧이어", "고디어"),
++        ("10월", "시월"),
++        ("6월", "유월"),
++        ("123", "백이십삼"),
++        ("3D", "쓰리디"),
++        ("mp3", "엠피쓰리"),
++        ("책 안", "책 안"),
+     ],
+     ids=lambda case: case[0],
+ )
+ def test_g2pkc_intermediate_regressions(source: str, expected: str) -> None:
+-    g2p = KoreanG2P(use_dict=False, output="jamo", to_syl=True)
++    g2p = KoreanG2P(morphology="off", output="jamo", to_syl=True)
+     assert g2p.phonemize(source) == expected
++
++
++
++def test_exact_counter_and_time_intermediate_outputs(monkeypatch) -> None:
++    class FakeMeCab:
++        def pos(self, text: str) -> list[tuple[str, str]]:
++            if text == "3개":
++                return [("3", "SN"), ("개", "NNBC")]
++            return [("3", "SN"), ("시", "NNBC"), ("30", "SN"), ("분", "NNBC")]
++
++    fake_mecab = types.ModuleType("mecab")
++    fake_mecab.MeCab = FakeMeCab
++    monkeypatch.setitem(sys.modules, "mecab", fake_mecab)
++    g2p = G2p(morphology="required", morphology_backend="python-mecab-ko")
++    assert g2p("3개", use_dict=True, to_syl=True) == "세개"
++    assert g2p("3시 30분", use_dict=True, to_syl=True) == "세시 삼십뿐"
++
++def test_morphology_modes_without_backend(monkeypatch) -> None:
++    monkeypatch.setitem(sys.modules, "mecab", None)
++    monkeypatch.setitem(sys.modules, "mecab_ko", None)
++    with pytest.warns(UserWarning, match="morphology is unavailable"):
++        assert G2p(morphology="auto").mecab is None
++    with pytest.raises(ImportError, match="requires python-mecab-ko or mecab-ko"):
++        G2p(morphology="required")
++    assert G2p(morphology="off").mecab is None
++    with pytest.raises(ValueError, match="morphology_backend"):
++        KoreanG2P(morphology_backend="mecab-python3", lexicons=())
++
++
++def test_python_mecab_ko_contract(monkeypatch) -> None:
++    class FakeMeCab:
++        def pos(self, text: str) -> list[tuple[str, str]]:
++            return [(text, "NNG")]
++
++    fake_mecab = types.ModuleType("mecab")
++    fake_mecab.MeCab = FakeMeCab
++    monkeypatch.setitem(sys.modules, "mecab", fake_mecab)
++
++    g2p = G2p(morphology="required", morphology_backend="python-mecab-ko")
++    assert isinstance(g2p.mecab, FakeMeCab)
++
++
++def test_mecab_ko_adapter_provides_pos_contract(monkeypatch) -> None:
++    class FakeTagger:
++        def parse(self, text: str) -> str:
++            return f"{text}\tNNG,*,*\nEOS"
++
++    fake_mecab_ko = types.ModuleType("mecab_ko")
++    fake_mecab_ko.Tagger = FakeTagger
++    monkeypatch.setitem(sys.modules, "mecab_ko", fake_mecab_ko)
++
++    g2p = G2p(morphology="required", morphology_backend="mecab-ko")
++    assert g2p.mecab.pos("국밥") == [("국밥", "NNG")]
++
++
++def test_legacy_morphology_options_warn_and_map() -> None:
++    with pytest.warns(DeprecationWarning, match="use_dict"):
++        assert KoreanG2P(use_dict=False, lexicons=()).morphology == "off"
++    with pytest.warns(DeprecationWarning, match="use_mecab"):
++        assert KoreanG2P(use_mecab=True, lexicons=()).morphology == "required"
++    with pytest.warns(DeprecationWarning, match="use_mecab"):
++        assert KoreanG2P(use_mecab=False, lexicons=()).morphology == "off"
++    with pytest.warns(DeprecationWarning, match="use_mecab"):
++        with pytest.raises(ValueError, match="conflicts"):
++
++
++            KoreanG2P(morphology="off", use_mecab=True, lexicons=())
++def _install_fake_nltk_cmudict(monkeypatch, cmudict) -> None:
++    fake_nltk = types.ModuleType("nltk")
++    fake_nltk.__path__ = []
++    fake_corpus = types.ModuleType("nltk.corpus")
++    fake_corpus.cmudict = cmudict
++    fake_nltk.corpus = fake_corpus
++    monkeypatch.setitem(sys.modules, "nltk", fake_nltk)
++    monkeypatch.setitem(sys.modules, "nltk.corpus", fake_corpus)
++
++
++def test_pure_hangul_does_not_load_cmudict() -> None:
++    g2p = G2p(morphology="off")
++    assert g2p("안녕하세요", use_dict=False)
++    assert g2p._cmu is None
++
++
++def test_latin_input_loads_cmudict_on_demand(monkeypatch) -> None:
++    calls = 0
++
++    def load_cmudict():
++        nonlocal calls
++        calls += 1
++        return {"cat": [["K", "AE1", "T"]]}
++
++    _install_fake_nltk_cmudict(monkeypatch, types.SimpleNamespace(dict=load_cmudict))
++    g2p = G2p(morphology="off")
++    assert g2p("안녕", use_dict=False)
++    assert calls == 0
++    assert g2p("cat", use_dict=False) == "캗"
++    assert g2p("cat", use_dict=False) == "캗"
++    assert calls == 1
++
++
++def test_missing_cmudict_error_is_actionable(monkeypatch) -> None:
++    def missing_cmudict():
++        raise LookupError("resource not found")
++
++    _install_fake_nltk_cmudict(monkeypatch, types.SimpleNamespace(dict=missing_cmudict))
++    g2p = G2p(morphology="off")
++    with pytest.raises(LookupError, match="NLTK CMUdict is not installed"):
++        g2p("hello", use_dict=False)
++
++
++def test_descriptive_pronunciation_is_public_and_tested() -> None:
++    plain = KoreanG2P(
++        morphology="off", output="jamo", to_syl=True, lexicons=()
++    )
++    descriptive = KoreanG2P(
++        morphology="off", descriptive=True, output="jamo", to_syl=True, lexicons=()
++    )
++    assert plain.phonemize("회의") == "회의"
++    assert descriptive.phonemize("회의") == "회이"
+diff --git a/tests/test_ko_differential.py b/tests/test_ko_differential.py
+new file mode 100644
+index 0000000..c110b39
+--- /dev/null
++++ b/tests/test_ko_differential.py
+@@ -0,0 +1,133 @@
++from __future__ import annotations
++
++import json
++import subprocess
++import sys
++from pathlib import Path
++from types import SimpleNamespace
++
++from benchmarks import benchmark_ko_differential as benchmark
++
++
++def test_local_frontend_and_vendored_snapshot_match_fixture():
++    data = benchmark.load_cases()
++    report = benchmark.build_report(data)
++
++    assert report["local"]["matches"] == len(data["cases"])
++    assert report["g2pkc_snapshot"]["matches"] == len(data["cases"])
++    assert report["metadata"]["table_matches_snapshot"] is True
++    assert report["metadata"]["baseline_revision"] == benchmark.SNAPSHOT_REVISION
++
++
++def test_kss_adapters_execute_requested_morphology_backend(monkeypatch):
++    calls = []
++
++    class Kss:
++        def __init__(self, module_name):
++            assert module_name == "g2p"
++
++        def __call__(self, text, **kwargs):
++            calls.append((text, kwargs))
++            return text
++
++    monkeypatch.setitem(sys.modules, "kss", SimpleNamespace(Kss=Kss))
++    monkeypatch.setitem(sys.modules, "pecab", SimpleNamespace())
++
++    assert benchmark._kss_adapter("mecab")("학교") == "학교"
++    assert benchmark._kss_adapter("pecab")("국밥") == "국밥"
++    assert [call[1]["backend"] for call in calls] == ["mecab", "pecab"]
++    assert all(call[1]["num_workers"] == 1 for call in calls)
++    assert all(call[1]["to_syllable"] is True for call in calls)
++
++
++def test_upstream_and_ko_speech_adapters_are_callable(monkeypatch):
++    seen = []
++
++    class UpstreamG2p:
++        def __call__(self, text, **kwargs):
++            seen.append(kwargs)
++            return text
++
++    class SpeechG2p:
++        def __call__(self, text):
++            return text
++
++    monkeypatch.setitem(sys.modules, "g2pk", SimpleNamespace(G2p=UpstreamG2p))
++    monkeypatch.setitem(
++        sys.modules,
++        "ko_speech_tools",
++        SimpleNamespace(G2p=SpeechG2p),
++    )
++
++    assert benchmark._upstream_g2pk_adapter()("학교") == "학교"
++    assert benchmark._ko_speech_tools_adapter()("국밥") == "국밥"
++    assert seen == [{"to_syl": True}]
++
++
++def test_mecab_ko_adapter_uses_local_phonology_pipeline(monkeypatch):
++    class Tagger:
++        def parse(self, text):
++            return f"{text}{chr(9)}NNG,*,F,{text},*,*,*,*{chr(10)}EOS"
++
++    monkeypatch.setitem(sys.modules, "mecab_ko", SimpleNamespace(Tagger=Tagger))
++
++    assert benchmark._mecab_ko_adapter()("학교") == "학꾜"
++
++
++def test_backend_divergence_is_recorded_as_intentional():
++    cases = [
++        {
++            "id": "fixture",
++            "category": "number",
++            "source": "12개",
++            "expected_jamo": "열두개",
++        }
++    ]
++    result = benchmark._evaluate(
++        "sample-backend",
++        lambda: lambda text: "십이개",
++        (),
++        cases,
++        {"fixture": "열두개"},
++        {
++            ("sample-backend", "fixture"): (
++                "This backend uses Sino-Korean number reading."
++            )
++        }
++    )
++
++    assert result["matches"] == 0
++    assert result["divergences"] == [
++        {
++            "case_id": "fixture",
++            "category": "number",
++            "expected": "열두개",
++            "actual": "십이개",
++            "intentional": True,
++            "reason": "This backend uses Sino-Korean number reading.",
++        }
++    ]
++    assert result["case_results"][0]["intentional_divergence"]
++
++
++def test_cli_reports_schema_and_version_metadata(tmp_path):
++    script = Path(benchmark.__file__).resolve()
++    completed = subprocess.run(
++        [sys.executable, str(script), "--json"],
++        cwd=tmp_path,
++        check=True,
++        capture_output=True,
++        text=True,
++    )
++    report = json.loads(completed.stdout)
++
++    assert report["schema_version"] == "2.0"
++    assert report["metadata"]["python_version"]
++    assert report["metadata"]["baseline_revision"] == benchmark.SNAPSHOT_REVISION
++    assert (
++        report["metadata"]["canonical_source_table_sha256"]
++        == benchmark.SNAPSHOT_TABLE_SHA256
++    )
++    for backend in report["optional_backends"].values():
++        assert isinstance(backend["versions"], dict)
++        assert backend["status"] in {"available", "unavailable", "partial", "error"}
+diff --git a/tests/test_ko_g2p.py b/tests/test_ko_g2p.py
+index a470938..b7a4fed 100644
+--- a/tests/test_ko_g2p.py
++++ b/tests/test_ko_g2p.py
+@@ -17,7 +17,7 @@ def g2p():
+ @pytest.fixture(scope="module")
+ def g2p_no_dict():
+     """Create one shared Korean G2P instance without MeCab dictionary."""
+-    return KoreanG2P(use_dict=False)
++    return KoreanG2P(morphology="off")
+
+
+ class TestKoreanG2P:
+@@ -197,8 +197,8 @@ class TestKoreanG2P:
+         # Should compose back to syllables
+         assert result is not None
+
+-    def test_use_dict_false(self, g2p_no_dict):
+-        """Test with use_dict=False (no MeCab)."""
++    def test_morphology_off(self, g2p_no_dict):
++        """Test with morphology="off" (no MeCab)."""
+         result = g2p_no_dict.phonemize("안녕하세요")
+         # Should still work but without POS tagging
+         assert result is not None
+diff --git a/tests/test_ko_spokenform.py b/tests/test_ko_spokenform.py
+new file mode 100644
+index 0000000..c41316a
+--- /dev/null
++++ b/tests/test_ko_spokenform.py
+@@ -0,0 +1,119 @@
++"""Korean Spokenform handoff and source-alignment regressions."""
++
++from __future__ import annotations
++
++import pytest
++
++spokenform = pytest.importorskip("spokenform")
++from spokenform import PreparationConfig, prepare_for_kokorog2p
++
++from kokorog2p.ko import KoreanG2P
++
++
++def _prepare(text: str):
++    return prepare_for_kokorog2p(
++        text,
++        language="ko",
++        config=PreparationConfig.for_kokorog2p("ko-kr"),
++    )
++
++
++def test_korean_counters_and_time_keep_source_provenance() -> None:
++    source = "사과 3개, 2명, 20살, 18시 20분"
++    prepared = _prepare(source)
++
++    assert prepared.spoken_text == "사과 세개, 두명, 스무살, 열여덟시 이십분"
++    assert [
++        (
++            item.source,
++            item.replacement,
++            item.source_start,
++            item.source_end,
++            item.rule,
++            item.kind,
++        )
++        for item in prepared.source_replacements
++    ] == [
++        ("3개", "세개", 3, 5, "ko.counter", "structured"),
++        ("2명", "두명", 7, 9, "ko.counter", "structured"),
++        ("20살", "스무살", 11, 14, "ko.counter", "structured"),
++        ("18시 20분", "열여덟시 이십분", 16, 23, "ko.time", "structured"),
++    ]
++    assert all(
++        source[item.source_start : item.source_end] == item.source
++        and item.language == "ko"
++        for item in prepared.source_replacements
++    )
++
++
++def test_korean_dates_and_time_are_structured_replacements() -> None:
++    source = "2026년 8월 30일 18시 20분"
++    prepared = _prepare(source)
++
++    assert prepared.spoken_text == "이천이십육년 팔월 삼십일 열여덟시 이십분"
++    assert [
++        (item.source, item.replacement, item.source_start, item.source_end, item.rule)
++        for item in prepared.source_replacements
++    ] == [
++        ("2026년 8월 30일", "이천이십육년 팔월 삼십일", 0, 12, "ko.date"),
++        ("18시 20분", "열여덟시 이십분", 13, 20, "ko.time"),
++    ]
++    assert all(source[item.source_start : item.source_end] == item.source for item in prepared.source_replacements)
++
++
++def test_korean_money_and_units_preserve_replacement_offsets() -> None:
++    source = "₩12,500, 2kg, 30cm"
++    prepared = _prepare(source)
++
++    assert prepared.spoken_text == "만 이천오백 원, 이 킬로그램, 삼십 센티미터"
++    assert [
++        (
++            item.source,
++            item.replacement,
++            item.source_start,
++            item.source_end,
++            item.output_start,
++            item.output_end,
++            item.rule,
++        )
++        for item in prepared.source_replacements
++    ] == [
++        ("₩12,500", "만 이천오백 원", 0, 7, 0, 8, "ko.currency"),
++        ("2kg", "이 킬로그램", 9, 12, 10, 16, "ko.quantity"),
++        ("30cm", "삼십 센티미터", 14, 18, 18, 25, "ko.quantity"),
++    ]
++    assert all(source[item.source_start : item.source_end] == item.source for item in prepared.source_replacements)
++
++
++def test_korean_identifiers_and_ordinary_numbers_keep_provenance() -> None:
++    identifier = _prepare("KTX 123")
++    assert identifier.spoken_text == "케이티엑스 백이십삼"
++    assert [
++        (
++            item.source,
++            item.replacement,
++            item.source_start,
++            item.source_end,
++            item.output_start,
++            item.output_end,
++            item.kind,
++            item.stages,
++        )
++        for item in identifier.source_replacements
++    ] == [
++        ("KTX", "케이티엑스", 0, 3, 0, 5, "abbreviation", ("abbreviations",)),
++        ("123", "백이십삼", 4, 7, 6, 10, "numbers", ("numbers",)),
++    ]
++
++    number = _prepare("123")
++    assert number.spoken_text == "백이십삼"
++    assert number.source_replacements[0].source == "123"
++    assert number.source_replacements[0].kind == "numbers"
++
++
++def test_prepared_korean_text_hands_off_without_reinterpretation() -> None:
++    prepared = _prepare("사과 3개")
++    g2p = KoreanG2P(morphology="off", lexicons=(), output="jamo", to_syl=True)
++
++    assert prepared.spoken_text == "사과 세개"
++    assert g2p.phonemize(prepared.spoken_text) == prepared.spoken_text

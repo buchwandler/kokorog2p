@@ -1,0 +1,45 @@
+ .github/workflows/tests.yml | 4 ++--
+ tests/test_ko_contract.py   | 8 +++++---
+ 2 files changed, 7 insertions(+), 5 deletions(-)
+
+diff --git a/.github/workflows/tests.yml b/.github/workflows/tests.yml
+index fb3abc1..a2b9620 100644
+--- a/.github/workflows/tests.yml
++++ b/.github/workflows/tests.yml
+@@ -153,7 +153,7 @@ jobs:
+           for attempt in 1 2 3; do
+             echo "Provisioning released Lexphon data (attempt ${attempt}/3)"
+             if lexphon data install \
+-              en-us:gold en-gb:gold fr-fr:gold \
++              en-us:gold en-us:gold-expanded en-gb:gold fr-fr:gold \
+               de-de:gold de-de:crane de-de:espeak de-de:olaph de-de:lexhint \
+               sv-se:nst \
+               ru:lexhint th:lexhint-native vi:lexhint ja:lexhint ko:lexhint pt:lexhint pt-pt:lexhint; then
+@@ -171,7 +171,7 @@ jobs:
+       - name: Verify released Lexphon data
+         run: >-
+           lexphon data verify
+-          en-us:gold en-gb:gold fr-fr:gold
++          en-us:gold en-us:gold-expanded en-gb:gold fr-fr:gold
+           de-de:gold de-de:crane de-de:espeak de-de:olaph de-de:lexhint
+           sv-se:nst
+           ru:lexhint th:lexhint-native vi:lexhint ja:lexhint ko:lexhint pt:lexhint pt-pt:lexhint
+diff --git a/tests/test_ko_contract.py b/tests/test_ko_contract.py
+index 34eef40..fb23d29 100644
+--- a/tests/test_ko_contract.py
++++ b/tests/test_ko_contract.py
+@@ -151,9 +151,11 @@ def test_legacy_morphology_options_warn_and_map() -> None:
+         assert KoreanG2P(use_mecab=True, lexicons=()).morphology == "required"
+     with pytest.warns(DeprecationWarning, match="use_mecab"):
+         assert KoreanG2P(use_mecab=False, lexicons=()).morphology == "off"
+-    with pytest.warns(DeprecationWarning, match="use_mecab"):
+-        with pytest.raises(ValueError, match="conflicts"):
+-            KoreanG2P(morphology="off", use_mecab=True, lexicons=())
++    with (
++        pytest.warns(DeprecationWarning, match="use_mecab"),
++        pytest.raises(ValueError, match="conflicts"),
++    ):
++        KoreanG2P(morphology="off", use_mecab=True, lexicons=())
+
+
+ def _install_fake_nltk_cmudict(monkeypatch, cmudict) -> None:

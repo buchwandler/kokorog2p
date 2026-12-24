@@ -1,0 +1,78 @@
+rows:
+  - sha: eacd93d9cf97e66f2b61a4d53ddacb9ab1c7552f
+    inspected: true
+    inspected_paths:
+      - README.md
+      - benchmarks/KOREAN_DATASET.md
+      - benchmarks/benchmark_ko_differential.py
+      - benchmarks/data/ko_differential.json
+      - docs/api/korean.md
+      - docs/index.md
+      - docs/installation.md
+      - docs/languages.md
+      - kokorog2p/ko/README.md
+      - kokorog2p/ko/data/idioms.py
+      - kokorog2p/ko/english.py
+      - kokorog2p/ko/g2p.py
+      - kokorog2p/ko/g2pk.py
+      - kokorog2p/ko/numerals.py
+      - tests/test_ko_contract.py
+      - tests/test_ko_differential.py
+      - tests/test_ko_g2p.py
+      - tests/test_ko_spokenform.py
+    observed_behavior:
+      "Korean pronunciation now processes idioms, numerals and Latin text with lazily
+      loaded CMUdict, and maps deprecated morphology options."
+    public_impact: public
+    decision: accepted
+    target_entry_key: null
+    target_entry_id: null
+    notes: ""
+    stale: false
+  - sha: 41b52cca5ddadff2f0cd2fe774f527d135e6cdca
+    inspected: true
+    inspected_paths:
+      - README.md
+      - benchmarks/KOREAN_DATASET.md
+      - benchmarks/benchmark_ko_differential.py
+      - docs/advanced.md
+      - docs/api/english.md
+      - docs/api/korean.md
+      - docs/en/PROVENANCE.md
+      - docs/index.md
+      - docs/installation.md
+      - docs/languages.md
+      - docs/lexicons.md
+      - kokorog2p/en/lexicon.py
+      - kokorog2p/ko/README.md
+      - kokorog2p/ko/g2pk.py
+      - kokorog2p/lexicons/registry.py
+      - tests/test_en_gold_expanded_release.py
+      - tests/test_en_lexicon.py
+      - tests/test_ko_contract.py
+      - tests/test_ko_differential.py
+      - tests/test_ko_spokenform.py
+      - tests/test_lexicon_registry.py
+    observed_behavior:
+      "US English defaults to the external gold-expanded lexicon while the legacy gold
+      lexicon remains selectable."
+    public_impact: public
+    decision: accepted
+    target_entry_key: null
+    target_entry_id: null
+    notes: ""
+    stale: false
+  - sha: 071fcf38556bda95ad6bb91818507de22a881fa2
+    inspected: true
+    inspected_paths:
+      - .github/workflows/tests.yml
+      - tests/test_ko_contract.py
+    observed_behavior:
+      "CI provisions and verifies the expanded US lexicon and updates a test context
+      manager."
+    public_impact: internal
+    decision: internal
+    target_entry_key: null
+    target_entry_id: null
+    notes: ""
+    stale: false

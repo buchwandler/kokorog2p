@@ -1,0 +1,964 @@
+ README.md                               | 30 ++++++++---
+ benchmarks/KOREAN_DATASET.md            |  8 +--
+ benchmarks/benchmark_ko_differential.py |  4 +-
+ docs/advanced.md                        | 23 ++++----
+ docs/api/english.md                     | 22 +++++---
+ docs/api/korean.md                      | 76 ++++++++++++++------------
+ docs/en/PROVENANCE.md                   | 36 ++++++++++---
+ docs/index.md                           |  8 +--
+ docs/installation.md                    | 30 ++++++-----
+ docs/languages.md                       | 16 +++---
+ docs/lexicons.md                        | 44 +++++++++------
+ kokorog2p/en/lexicon.py                 |  6 ++-
+ kokorog2p/ko/README.md                  | 33 ++++++------
+ kokorog2p/ko/g2pk.py                    |  2 +-
+ kokorog2p/lexicons/registry.py          | 11 +++-
+ tests/test_en_gold_expanded_release.py  | 95 +++++++++++++++++++++++++++++++++
+ tests/test_en_lexicon.py                | 57 ++++++++++++++++++++
+ tests/test_ko_contract.py               |  8 ++-
+ tests/test_ko_differential.py           |  2 +-
+ tests/test_ko_spokenform.py             | 10 +++-
+ tests/test_lexicon_registry.py          | 18 +++++--
+ 21 files changed, 395 insertions(+), 144 deletions(-)
+
+diff --git a/README.md b/README.md
+index 99ff9de..c309653 100644
+--- a/README.md
++++ b/README.md
+@@ -14,11 +14,13 @@ phonological normalization, explicit language routing, annotations, overrides, a
+ Kokoro phoneme/model output.
+
+ The common prepared-text APIs do not generally verbalize written semantics. The Korean
+-g2pkc compatibility frontend retains limited built-in number, idiom, and CMUdict-backed Latin
+-handling. Those rules are not a replacement for full contextual semantic preparation.
++g2pkc compatibility frontend retains limited built-in number, idiom, and CMUdict-backed
++Latin handling. Those rules are not a replacement for full contextual semantic
++preparation.
+
+-KokoroG2P has no runtime dependency on Spokenform and does not import it. Applications can
+-prepare context-sensitive Korean text with Spokenform before calling `phonemize_prepared()`.
++KokoroG2P has no runtime dependency on Spokenform and does not import it. Applications
++can prepare context-sensitive Korean text with Spokenform before calling
++`phonemize_prepared()`.
+
+ ## Installation
+
+@@ -59,10 +61,22 @@ lexphon data verify de-de:gold
+ English and French dictionary lookup also requires explicit Lexphon data:
+
+ ```bash
+-lexphon data install en-us:gold en-gb:gold fr-fr:gold
+-lexphon data verify en-us:gold en-gb:gold fr-fr:gold
++lexphon data install en-us:gold-expanded en-gb:gold fr-fr:gold
++lexphon data verify en-us:gold-expanded en-gb:gold fr-fr:gold
+ ```
+
++US English defaults to the `en-us:gold-expanded` asset from data release `2026.12.20`.
++Install it explicitly before dictionary-backed lookup. The release catalog reports
++`quality_review_passed`, but generated values retain their own provenance status; for
++example, `unlived` is generated and marked unreviewed. The Wiktionary-derived
++compilation is identified as CC BY-SA 4.0, with retained KokoroG2P Apache-2.0 source
++attributed separately. See the data release's `ATTRIBUTION.md` and
++`NOTICE-en-us-gold-expanded.md` for terms and notices.
++
++The released provenance sidecar is not yet exposed through the installed G2Lex 0.1.10
++and Lexphon 0.2.5 runtime APIs. KokoroG2P therefore does not yet provide selected-value
++provenance lookup for this asset.
++
+ Optional named dictionaries use the same explicit provisioning flow. Runtime German
+ lookup is offline and never downloads data implicitly.
+
+@@ -314,8 +328,8 @@ Full integration coverage requires released Lexphon assets and the external-data
+
+ ```bash
+ export KOKOROG2P_EXTERNAL_LEXPHON_DATA=1
+-lexphon data install en-us:gold en-gb:gold fr-fr:gold de-de:gold de-de:crane de-de:espeak de-de:olaph de-de:lexhint sv-se:nst ru:lexhint th:lexhint-native vi:lexhint ja:lexhint ko:lexhint pt:lexhint pt-pt:lexhint
+-lexphon data verify en-us:gold en-gb:gold fr-fr:gold de-de:gold de-de:crane de-de:espeak de-de:olaph de-de:lexhint sv-se:nst ru:lexhint th:lexhint-native vi:lexhint ja:lexhint ko:lexhint pt:lexhint pt-pt:lexhint
++lexphon data install en-us:gold en-us:gold-expanded en-gb:gold fr-fr:gold de-de:gold de-de:crane de-de:espeak de-de:olaph de-de:lexhint sv-se:nst ru:lexhint th:lexhint-native vi:lexhint ja:lexhint ko:lexhint pt:lexhint pt-pt:lexhint
++lexphon data verify en-us:gold en-us:gold-expanded en-gb:gold fr-fr:gold de-de:gold de-de:crane de-de:espeak de-de:olaph de-de:lexhint sv-se:nst ru:lexhint th:lexhint-native vi:lexhint ja:lexhint ko:lexhint pt:lexhint pt-pt:lexhint
+ ```
+
+ The Portuguese assets are dialect-specific:
+diff --git a/benchmarks/KOREAN_DATASET.md b/benchmarks/KOREAN_DATASET.md
+index d48424b..5836576 100644
+--- a/benchmarks/KOREAN_DATASET.md
++++ b/benchmarks/KOREAN_DATASET.md
+@@ -37,10 +37,10 @@ python benchmarks/benchmark_ko_differential.py --json
+ ```
+
+ The report executes the vendored g2pkc snapshot, upstream g2pK, KSS with MeCab and
+-Pecab, ko-speech-tools, and the local G2P with mecab-ko morphology when their
+-packages are available. It records Python and package versions, the source revision,
+-local and canonical source rule-table checksums, per-category agreement, case-level
+-differences, and any reviewed intentional divergences listed in
++Pecab, ko-speech-tools, and the local G2P with mecab-ko morphology when their packages
++are available. It records Python and package versions, the source revision, local and
++canonical source rule-table checksums, per-category agreement, case-level differences,
++and any reviewed intentional divergences listed in
+ `benchmarks/data/ko_differential.json`. The canonical source checksum accounts for the
+ upstream CRLF line endings and missing final newline. Unclassified differences remain
+ visible and do not cause the benchmark to select a backend or claim parity. `mecab-ko`
+diff --git a/benchmarks/benchmark_ko_differential.py b/benchmarks/benchmark_ko_differential.py
+index 8d61144..0959efa 100755
+--- a/benchmarks/benchmark_ko_differential.py
++++ b/benchmarks/benchmark_ko_differential.py
+@@ -85,9 +85,7 @@ def _validate_data(data: dict[str, Any]) -> None:
+ def local_g2pkc(text: str) -> str:
+     from kokorog2p.ko import KoreanG2P
+
+-    converter = KoreanG2P(
+-        morphology="off", output="jamo", to_syl=True, lexicons=()
+-    )
++    converter = KoreanG2P(morphology="off", output="jamo", to_syl=True, lexicons=())
+     return converter.phonemize(text)
+
+
+diff --git a/docs/advanced.md b/docs/advanced.md
+index 905a038..ecc2056 100644
+--- a/docs/advanced.md
++++ b/docs/advanced.md
+@@ -62,26 +62,31 @@ pattern.
+
+ ### External lexicon provisioning
+
+-English and French dictionaries are installed outside KokoroG2P through Lexphon:
++US English uses `en-us:gold-expanded` as its default, while GB English and French
++continue to use `gold`. Install external Lexphon data explicitly:
+
+ ```bash
+-lexphon data install en-us:gold en-gb:gold fr-fr:gold
+-lexphon data verify en-us:gold en-gb:gold fr-fr:gold
++lexphon data install en-us:gold-expanded en-gb:gold fr-fr:gold
++lexphon data verify en-us:gold-expanded en-gb:gold fr-fr:gold
+ ```
+
+-The default English and French constructors select the external `gold` asset. Use
+-`lexicons=()` for a fallback-only instance. There is no English silver tier and no
+-runtime API for loading or selecting producer-owned assets.
++The US expanded asset is data version `2026.12.20`. The legacy `en-us:gold` asset
++remains available by explicit selection. Use `lexicons=()` for fallback-only operation.
++KokoroG2P remains offline at construction and lookup and does not invoke the Lexphon CLI
++or download missing data.
+
+ ```python
+ from kokorog2p import get_g2p
+
+-g2p = get_g2p("en-us")  # requires en-us:gold to be installed
++g2p = get_g2p("en-us")  # requires en-us:gold-expanded to be installed
++legacy = get_g2p("en-us", lexicons="gold")
+ fallback_only = get_g2p("en-us", lexicons=())
+ ```
+
+-Runtime lookup is offline. Construction does not fetch catalogs or invoke the Lexphon
+-CLI. If selected data is missing, the error includes the install and verify commands.
++The release catalog reports the asset-level quality review passed. Generated
++pronunciations remain labeled individually; `unlived` is generated and unreviewed. The
++sidecar is not consumable through the currently released G2Lex/Lexphon runtime
++interfaces, so selected-value provenance lookup is not exposed yet.
+
+ ### spaCy Model Selection (English)
+
+diff --git a/docs/api/english.md b/docs/api/english.md
+index e75c765..d234530 100644
+--- a/docs/api/english.md
++++ b/docs/api/english.md
+@@ -7,24 +7,32 @@ currencies, dates, units, or abbreviations.
+ ```python
+ from kokorog2p.en import EnglishG2P
+
+-g2p = EnglishG2P(language="en-us", lexicons="gold", use_spacy=False)
++g2p = EnglishG2P(language="en-us", use_spacy=False)
+ print(g2p.phonemize("Hello world"))
+ ```
+
+-Install the selected asset before construction:
++US English defaults to `en-us:gold-expanded` from data version `2026.12.20`. Install the
++selected assets before construction:
+
+ ```bash
+-lexphon data install en-us:gold en-us:lexhint en-gb:gold en-gb:lexhint
+-lexphon data verify en-us:gold en-us:lexhint en-gb:gold en-gb:lexhint
++lexphon data install en-us:gold-expanded en-us:gold en-us:lexhint en-gb:gold en-gb:lexhint
++lexphon data verify en-us:gold-expanded en-us:gold en-us:lexhint en-gb:gold en-gb:lexhint
+ ```
+
++Pass `lexicons="gold"` to explicitly retain the legacy US asset or `lexicons=()` for
++fallback-only operation. Installation and lookup are explicit and offline; a missing
++default asset raises an actionable install/verify error.
++
+ Use `get_g2p("en-us")` or `get_g2p("en-gb")` for factory construction. The frontend
+ preserves supplied text and token offsets; semantic preparation belongs to the caller.
+
+ ## Lexicon controls
+
+-English exposes `gold` and an explicitly selected `lexhint` source. Gold values use the
++US English defaults to `gold-expanded`, keeps `gold` available for explicit legacy
++selection, and exposes an explicitly selected `lexhint` source. Gold values use the
+ `kokoro-v1` encoding; LexHint values use IPA and pass through the same English
+ realization profile after decoding. Use `lexicons=()` for fallback-only operation. There
+-is no English silver tier or runtime API for loading packaged dictionaries. `use_spacy`
+-and explicit local model settings control optional POS-aware tokenization.
++is no English silver tier or runtime API for loading packaged dictionaries. The expanded
++provenance sidecar is not supported by the current G2Lex/Lexphon runtime APIs, so
++selected-value provenance lookup is not available yet. `use_spacy` and explicit local
++model settings control optional POS-aware tokenization.
+diff --git a/docs/api/korean.md b/docs/api/korean.md
+index b8195d3..7386eab 100644
+--- a/docs/api/korean.md
++++ b/docs/api/korean.md
+@@ -1,13 +1,13 @@
+ # Korean API
+
+ `KoreanG2P` is a local g2pkc-compatible Korean frontend. It applies Korean pronunciation
+-rules, idiom exceptions, number conversion, optional morphology, and CMUdict-backed Latin
+-pronunciation. It does not import or require Spokenform.
++rules, idiom exceptions, number conversion, optional morphology, and CMUdict-backed
++Latin pronunciation. It does not import or require Spokenform.
+
+ The built-in number and idiom rules preserve g2pkc compatibility. For context-sensitive
+-written semantics such as currency, quantities, dates, times, and identifiers, use Spokenform
+-before phonemization. The frontend keeps the g2pkc number path for cases that are not prepared
+-externally.
++written semantics such as currency, quantities, dates, times, and identifiers, use
++Spokenform before phonemization. The frontend keeps the g2pkc number path for cases that
++are not prepared externally.
+
+ ```python
+ from kokorog2p.ko import KoreanG2P
+@@ -18,61 +18,67 @@ print(g2p.phonemize("안녕하세요"))
+
+ ## Output contract
+
+-The default `output="model"` encodes against the Kokoro 82M v1.0 Korean tokenizer contract
+-and defaults to voice `jf_alpha`. Unsupported output symbols raise an error instead of being
+-dropped. Use `output="jamo"` for the intermediate Korean spelling or `output="ipa"` for IPA.
+-The model profile is `kokoro-1.0`.
++The default `output="model"` encodes against the Kokoro 82M v1.0 Korean tokenizer
++contract and defaults to voice `jf_alpha`. Unsupported output symbols raise an error
++instead of being dropped. Use `output="jamo"` for the intermediate Korean spelling or
++`output="ipa"` for IPA. The model profile is `kokoro-1.0`.
+
+ ## Pronunciation options
+
+-`descriptive=True` selects descriptive pronunciation rules. `group_vowels=True` merges the
+-configured similar vowel pairs. `to_syl=True` composes Jamo output into Hangul syllables.
+-These options affect Korean pronunciation output and do not change the Kokoro vocabulary.
+-
+-Hanja is not converted. Inputs containing Hanja may remain unsupported by the selected model
++`descriptive=True` selects descriptive pronunciation rules. `group_vowels=True` merges
++the configured similar vowel pairs. `to_syl=True` composes Jamo output into Hangul
++syllables. These options affect Korean pronunciation output and do not change the Kokoro
+ vocabulary.
+
++Hanja is not converted. Inputs containing Hanja may remain unsupported by the selected
++model vocabulary.
++
+ ## Morphology
+
+-`morphology` accepts `"auto"`, `"required"`, or `"off"`. Auto prefers `python-mecab-ko`, then
+-tries the `mecab-ko` adapter, and warns before falling back to morphology-free rules when
+-neither is installed. Required raises an import error if neither backend is available. Off
+-never initializes a morphology backend. The optional `kokorog2p[ko-mecab]` extra installs
+-`python-mecab-ko`.
++`morphology` accepts `"auto"`, `"required"`, or `"off"`. Auto prefers `python-mecab-ko`,
++then tries the `mecab-ko` adapter, and warns before falling back to morphology-free
++rules when neither is installed. Required raises an import error if neither backend is
++available. Off never initializes a morphology backend. The optional
++`kokorog2p[ko-mecab]` extra installs `python-mecab-ko`.
+
+-`use_dict` and `use_mecab` are deprecated compatibility arguments. Use `morphology="off"`
+-or `morphology="required"` instead. `use_spacy` and `spacy_model` are accepted for shared
+-factory compatibility, but Korean does not load spaCy. Shared eSpeak and Goruut fallback
+-options do not select Korean pronunciation backends. Unsupported Korean-specific keyword
+-arguments, including `load_silver` and `load_gold`, raise `TypeError`.
++`use_dict` and `use_mecab` are deprecated compatibility arguments. Use
++`morphology="off"` or `morphology="required"` instead. `use_spacy` and `spacy_model` are
++accepted for shared factory compatibility, but Korean does not load spaCy. Shared eSpeak
++and Goruut fallback options do not select Korean pronunciation backends. Unsupported
++Korean-specific keyword arguments, including `load_silver` and `load_gold`, raise
++`TypeError`.
+
+ ## Latin input and CMUdict
+
+-The `kokorog2p[ko]` extra installs `jamo` and NLTK. The NLTK CMUdict corpus is separate and is
+-loaded only when input contains Latin text that needs dictionary pronunciation. Provision it
+-explicitly when required:
++The `kokorog2p[ko]` extra installs `jamo` and NLTK. The NLTK CMUdict corpus is separate
++and is loaded only when input contains Latin text that needs dictionary pronunciation.
++Provision it explicitly when required:
+
+ ```bash
+ python -m nltk.downloader cmudict
+ ```
+
+-KokoroG2P does not download the corpus at runtime. Pure Hangul use does not require CMUdict.
++KokoroG2P does not download the corpus at runtime. Pure Hangul use does not require
++CMUdict.
+
+ ## LexHint and benchmarks
+
+-The default isolated-word fast path consults provisioned Lexphon `ko:lexhint` data before
+-falling back to sentence-level g2pk rules. Korean LexHint data is not bundled or downloaded:
++The default isolated-word fast path consults provisioned Lexphon `ko:lexhint` data
++before falling back to sentence-level g2pk rules. Korean LexHint data is not bundled or
++downloaded:
+
+ ```bash
+ lexphon data install ko:lexhint
+ lexphon data verify ko:lexhint
+ ```
+
+-See the [Korean benchmark guide](https://github.com/buchwandler/kokorog2p/blob/main/benchmarks/KOREAN_DATASET.md)
+-for reproducible compatibility and performance measurements. eSpeak is not a Korean comparison
+-backend. See [Korean provenance](https://github.com/buchwandler/kokorog2p/blob/main/kokorog2p/ko/README.md)
++See the
++[Korean benchmark guide](https://github.com/buchwandler/kokorog2p/blob/main/benchmarks/KOREAN_DATASET.md)
++for reproducible compatibility and performance measurements. eSpeak is not a Korean
++comparison backend. See
++[Korean provenance](https://github.com/buchwandler/kokorog2p/blob/main/kokorog2p/ko/README.md)
+ for source lineage and local adaptations.
+
+ Optional comparison adapters are isolated from the runtime default. Install
+-`kokorog2p[ko-benchmark]` to provision candidate KSS, Pecab, ko-speech-tools, and mecab-ko
+-integrations used by differential benchmarks.
++`kokorog2p[ko-benchmark]` to provision candidate KSS, Pecab, ko-speech-tools, and
++mecab-ko integrations used by differential benchmarks.
+diff --git a/docs/en/PROVENANCE.md b/docs/en/PROVENANCE.md
+index c90efd8..773b942 100644
+--- a/docs/en/PROVENANCE.md
++++ b/docs/en/PROVENANCE.md
+@@ -32,14 +32,38 @@ selected source value
+     -> Kokoro inventory validation
+ ```
+
+-`en-us:gold` stores `kokoro-v1` values. The logical gold asset represents the legacy
+-gold and silver data after the G2Lex transform, including case aliases and gold
+-precedence. Those dataset semantics belong to the G2Lex data layer and are not
+-reconstructed in KokoroG2P.
++`en-us:gold-expanded` stores `kokoro-v1` values and is the US English default at data
++version `2026.12.20`. It preserves the legacy gold/silver effective values and adds
++missing inventory keys. The release sidecar records the LexHint inventory, source
++references, conversion details, generated status, review status, and explicit unresolved
++dispositions. `unlived` is generated by eSpeak-NG and marked `generated_unreviewed`; it
++must not be described as attested or individually reviewed. The catalog's
++`quality_review_passed` status describes the release review, not the review state of
++every pronunciation.
++
++The sidecar is gzip JSONL. The currently released G2Lex 0.1.10 provenance reader expects
++a different format, and Lexphon 0.2.5 does not install or expose this sidecar. KokoroG2P
++therefore does not claim application-facing selected-value provenance for the expanded
++asset yet. Ordinary pronunciation lookup remains compatible and returns model-facing
++values.
++
++The data build records KokoroG2P 0.9.17 wheel SHA-256
++`8f0352a3df400b32a83c63ffcc0e204fdb406195c785667f162907a26bc75189` and eSpeak-NG
++1.52.0.1, revision `724808c`, voice `en-us`, with library and data-tree hashes in the
++release manifest. The producer's strict IPA preflight leaves known lossy inputs
++unresolved instead of accepting the codec's length-mark, allophone, or modifier folding
++as faithful conversion. Since the stored asset is already `kokoro-v1`, the consumer
++validates and passes its selected value through without running IPA conversion a second
++time.
++
++`en-us:gold` remains available for explicit legacy selection. Its logical asset
++represents the legacy gold and silver data after the G2Lex transform, including case
++aliases and gold precedence. Those dataset semantics belong to the G2Lex data layer and
++are not reconstructed in KokoroG2P.
+
+ `en-us:lexhint` stores IPA values and uses the same realization path after the English
+-IPA-to-Kokoro codec. The source encoding is therefore data metadata, not a second
+-English frontend.
++IPA-to-Kokoro codec. The source encoding is data metadata, not a second English
++frontend.
+
+ ## Intentional differences
+
+diff --git a/docs/index.md b/docs/index.md
+index 723c0de..ce199bf 100644
+--- a/docs/index.md
++++ b/docs/index.md
+@@ -5,10 +5,10 @@ The core accepts prepared, speakable text and an explicit language.
+
+ ## Responsibility boundary
+
+-KokoroG2P owns tokenization, phonological normalization, language routing requested by the
+-caller, annotations, overrides, and phoneme/model output. Most frontends consume prepared
+-text. The Korean g2pkc compatibility path also retains limited number, idiom, and Latin
+-pronunciation behavior, but it is not a general semantic normalizer.
++KokoroG2P owns tokenization, phonological normalization, language routing requested by
++the caller, annotations, overrides, and phoneme/model output. Most frontends consume
++prepared text. The Korean g2pkc compatibility path also retains limited number, idiom,
++and Latin pronunciation behavior, but it is not a general semantic normalizer.
+
+ Applications can use an external tool such as Spokenform for context-sensitive semantic
+ preparation before calling `phonemize_prepared()`.
+diff --git a/docs/installation.md b/docs/installation.md
+index 5c7035b..8e640a1 100644
+--- a/docs/installation.md
++++ b/docs/installation.md
+@@ -9,19 +9,23 @@ python -m pip install kokorog2p
+ ```
+
+ Most KokoroG2P frontends do not expand written semantics such as numbers, abbreviations,
+-units, currencies, dates, or URLs. The Korean g2pkc frontend retains limited number, idiom,
+-and Latin pronunciation compatibility. Use Spokenform for broader context-sensitive
+-preparation before phonemization.
+-
++units, currencies, dates, or URLs. The Korean g2pkc frontend retains limited number,
++idiom, and Latin pronunciation compatibility. Use Spokenform for broader
++context-sensitive preparation before phonemization.
+
+ The default English and French dictionary layers are external Lexphon data. Provision
+ them explicitly when dictionary lookup is needed:
+
+ ```bash
+-lexphon data install en-us:gold en-gb:gold fr-fr:gold
+-lexphon data verify en-us:gold en-gb:gold fr-fr:gold
++lexphon data install en-us:gold-expanded en-gb:gold fr-fr:gold
++lexphon data verify en-us:gold-expanded en-gb:gold fr-fr:gold
+ ```
+
++The US English default is the `en-us:gold-expanded` asset, currently data version
++`2026.12.20`. If only the legacy `en-us:gold` asset is installed, default US lookup
++reports the explicit install and verify commands; it does not download data or fall back
++silently. Pass `lexicons="gold"` to keep selecting the legacy asset.
++
+ For fallback-only operation, pass `lexicons=()` and no dictionary data is required.
+
+ ## Optional language and backend extras
+@@ -39,15 +43,15 @@ python -m pip install "kokorog2p[hi]"
+ python -m pip install "kokorog2p[goruut]"
+ ```
+
+-
+ ### Korean resources
+
+-Install `kokorog2p[ko]` for the Korean frontend. This installs NLTK but not its CMUdict corpus.
+-Pure Hangul works without CMUdict. Latin-containing Korean input that needs dictionary
+-pronunciation requires explicit provisioning with `python -m nltk.downloader cmudict`. The
+-runtime never downloads the corpus. Install `kokorog2p[ko-mecab]` only when morphology is
+-needed. Hanja conversion is not supported. Install `kokorog2p[ko-benchmark]` only when running
+-optional comparisons against external Korean frontends.
++Install `kokorog2p[ko]` for the Korean frontend. This installs NLTK but not its CMUdict
++corpus. Pure Hangul works without CMUdict. Latin-containing Korean input that needs
++dictionary pronunciation requires explicit provisioning with
++`python -m nltk.downloader cmudict`. The runtime never downloads the corpus. Install
++`kokorog2p[ko-mecab]` only when morphology is needed. Hanja conversion is not supported.
++Install `kokorog2p[ko-benchmark]` only when running optional comparisons against
++external Korean frontends.
+
+ ### Direct eSpeak runtime
+
+diff --git a/docs/languages.md b/docs/languages.md
+index 9446ebe..be1d365 100644
+--- a/docs/languages.md
++++ b/docs/languages.md
+@@ -2,8 +2,8 @@
+
+ KokoroG2P provides language-specific phonological frontends over a common prepared-text
+ pipeline. Select the language explicitly with `phonemize_prepared()` or `get_g2p()`.
+-Most frontends consume prepared text. Korean g2pkc retains limited number, idiom, and Latin
+-pronunciation compatibility, but it does not provide broad semantic preparation.
++Most frontends consume prepared text. Korean g2pkc retains limited number, idiom, and
++Latin pronunciation compatibility, but it does not provide broad semantic preparation.
+
+ ## Common contract
+
+@@ -13,12 +13,12 @@ from kokorog2p import phonemize_prepared
+ result = phonemize_prepared("Bonjour le monde", language="fr")
+ ```
+
+-All frontends preserve input and expose token-level phonemes. For most languages, numbers,
+-quantities, dates, times, currencies, units, abbreviations, and URLs must be prepared by the
+-calling application. Korean has a limited g2pkc compatibility path for common numbers and
+-pronunciation exceptions. Use Spokenform for broader context-sensitive preparation. Language
+-switching is explicit through `OverrideSpan` or annotation metadata. No generic automatic
+-detector is included.
++All frontends preserve input and expose token-level phonemes. For most languages,
++numbers, quantities, dates, times, currencies, units, abbreviations, and URLs must be
++prepared by the calling application. Korean has a limited g2pkc compatibility path for
++common numbers and pronunciation exceptions. Use Spokenform for broader
++context-sensitive preparation. Language switching is explicit through `OverrideSpan` or
++annotation metadata. No generic automatic detector is included.
+
+ ## Native and dictionary frontends
+
+diff --git a/docs/lexicons.md b/docs/lexicons.md
+index c843133..aac0b7f 100644
+--- a/docs/lexicons.md
++++ b/docs/lexicons.md
+@@ -6,32 +6,42 @@ files.
+
+ ## English and French
+
+-English exposes a default `gold` lexicon and an explicit `lexhint` source backed by
+-external assets: the two sources use different encodings but share the KokoroG2P English
+-realization layer.
+-
+-| Language   | Lexphon ID      | Default | Encoding    |
+-| ---------- | --------------- | ------- | ----------- |
+-| US English | `en-us:gold`    | yes     | `kokoro-v1` |
+-| US English | `en-us:lexhint` | no      | IPA         |
+-| GB English | `en-gb:gold`    | yes     | `kokoro-v1` |
+-| GB English | `en-gb:lexhint` | no      | IPA         |
+-| French     | `fr-fr:gold`    | yes     | `kokoro-v1` |
++English exposes `gold-expanded` as the US default, keeps the legacy `gold` asset
++available for explicit selection, and retains an explicit `lexhint` source. The expanded
++asset uses `kokoro-v1`; LexHint stores IPA.
++
++| Language   | Lexphon ID            | Default | Encoding    |
++| ---------- | --------------------- | ------- | ----------- |
++| US English | `en-us:gold-expanded` | yes     | `kokoro-v1` |
++| US English | `en-us:gold`          | no      | `kokoro-v1` |
++| US English | `en-us:lexhint`       | no      | IPA         |
++| GB English | `en-gb:gold`          | yes     | `kokoro-v1` |
++| GB English | `en-gb:lexhint`       | no      | IPA         |
++| French     | `fr-fr:gold`          | yes     | `kokoro-v1` |
+
+ Provision released data before using the default English or French dictionary path:
+
+ ```bash
+-lexphon data install en-us:gold en-us:lexhint en-gb:gold en-gb:lexhint fr-fr:gold
+-lexphon data verify en-us:gold en-us:lexhint en-gb:gold en-gb:lexhint fr-fr:gold
++lexphon data install en-us:gold-expanded en-us:gold en-us:lexhint en-gb:gold en-gb:lexhint fr-fr:gold
++lexphon data verify en-us:gold-expanded en-us:gold en-us:lexhint en-gb:gold en-gb:lexhint fr-fr:gold
+ ```
+
+-`get_g2p("en-us")`, `get_g2p("en-gb")`, and `get_g2p("fr-fr")` select `gold` by default.
+-Use `lexicons="lexhint"` for the IPA source and `lexicons=()` for fallback-only
+-operation. `silver` is not an English runtime option.
++`get_g2p("en-us")` selects `gold-expanded`; `get_g2p("en-gb")` and `get_g2p("fr-fr")`
++select `gold`. Use `lexicons="gold"` to explicitly select the legacy US asset,
++`lexicons="lexhint"` for the IPA source, and `lexicons=()` for fallback-only operation.
++`silver` is not an English runtime option.
++
++The US expanded asset is data version `2026.12.20`. Its release catalog reports
++`quality_review_passed`; individual entries can still be generated and marked
++unreviewed. Its Wiktionary-derived compilation is identified as CC BY-SA 4.0, with
++retained KokoroG2P Apache-2.0 source attributed separately. Consult the release's
++`ATTRIBUTION.md` and `NOTICE-en-us-gold-expanded.md`.
+
+ Runtime lookup is offline. KokoroG2P does not fetch catalogs, download assets, invoke
+ the Lexphon CLI, or rebuild source dictionaries during construction or lookup. Missing
+-data produces an installation and verification command in the error message.
++data produces install and verification commands. The release provenance sidecar is not
++supported by the installed G2Lex 0.1.10 and Lexphon 0.2.5 runtime APIs, so
++selected-value provenance lookup is not currently exposed.
+
+ Released Lexphon catalog entries are the source of truth for these IDs. Install and
+ verify the requested layers before integration or dictionary-backed release checks.
+diff --git a/kokorog2p/en/lexicon.py b/kokorog2p/en/lexicon.py
+index ccdff2d..415671e 100644
+--- a/kokorog2p/en/lexicon.py
++++ b/kokorog2p/en/lexicon.py
+@@ -184,7 +184,11 @@ class Lexicon:
+         self.skip_is_known = skip_is_known
+         self.cap_stresses = (0.5, 2)
+         language = "en-gb" if british else "en-us"
+-        names = ("gold",) if lexicons is None else tuple(lexicons)
++        names = (
++            ("gold" if british else "gold-expanded",)
++            if lexicons is None
++            else tuple(lexicons)
++        )
+         files = tuple(g2lex_files or ())
+         self.lexicons = names
+         self.g2lex_files = files
+diff --git a/kokorog2p/ko/README.md b/kokorog2p/ko/README.md
+index 9abcb72..c85ea2d 100644
+--- a/kokorog2p/ko/README.md
++++ b/kokorog2p/ko/README.md
+@@ -10,8 +10,10 @@ used by 5Hyeons/StyleTTS2. Its rule lineage originates in
+ - Branch: `vocos`
+ - Source revision: `a895e5bff1d7a22dff2f2d32dafb7c4c4e0ee4b7`
+ - Data path: `g2pK/g2pkc/table.csv`
+-- Upstream `table.csv` SHA-256 (source bytes): `61aca8535fd75f16ca71df59bc5eeab625073edfd50732fda3f12b30ccade31f`
+-- Local `table.csv` SHA-256 (UTF-8 BOM, LF line endings, trailing newline): `5917f4baaf80af9e7692f971280a15b79f873c7e5ef3a0ed4b508f2db1d19e9f`
++- Upstream `table.csv` SHA-256 (source bytes):
++  `61aca8535fd75f16ca71df59bc5eeab625073edfd50732fda3f12b30ccade31f`
++- Local `table.csv` SHA-256 (UTF-8 BOM, LF line endings, trailing newline):
++  `5917f4baaf80af9e7692f971280a15b79f873c7e5ef3a0ed4b508f2db1d19e9f`
+ - Default Kokoro model tokenizer:
+   <https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/blob/main/tokenizer.json>
+ - Tokenizer SHA-256: `77a02c8e164413299b4b4c403b14f8e0e1c1b727db4d46a09d6327b861060a34`
+@@ -27,19 +29,20 @@ distribution.
+
+ ## Additional source lineage
+
+-The local `english.py`, `numerals.py`, and `data/idioms.py` modules adapt the corresponding
+-English pronunciation, number, and pronunciation-exception behavior from
+-[Kyubyong/g2pK](https://github.com/kyubyong/g2pK). The local `g2pk.py` pipeline keeps the
+-upstream-compatible `link1`, `link2`, and `link4` rules. `link3` is intentionally omitted for
+-Kokoro compatibility.
++The local `english.py`, `numerals.py`, and `data/idioms.py` modules adapt the
++corresponding English pronunciation, number, and pronunciation-exception behavior from
++[Kyubyong/g2pK](https://github.com/kyubyong/g2pK). The local `g2pk.py` pipeline keeps
++the upstream-compatible `link1`, `link2`, and `link4` rules. `link3` is intentionally
++omitted for Kokoro compatibility.
+
+-The `[ko]` extra installs `jamo` and NLTK. NLTK does not provision its CMUdict corpus; users
+-must install it explicitly for Latin input. No corpus download occurs during G2P construction
+-or phonemization. The optional `[ko-mecab]` extra installs `python-mecab-ko`; the independent
+-`mecab-ko` adapter is used when that package is separately available.
++The `[ko]` extra installs `jamo` and NLTK. NLTK does not provision its CMUdict corpus;
++users must install it explicitly for Latin input. No corpus download occurs during G2P
++construction or phonemization. The optional `[ko-mecab]` extra installs
++`python-mecab-ko`; the independent `mecab-ko` adapter is used when that package is
++separately available.
+
+-Korean model output follows the Kokoro 82M v1.0 tokenizer contract recorded above and defaults
+-to voice `jf_alpha`. Hanja conversion is not implemented or claimed. See
++Korean model output follows the Kokoro 82M v1.0 tokenizer contract recorded above and
++defaults to voice `jf_alpha`. Hanja conversion is not implemented or claimed. See
+ [`docs/api/korean.md`](../../docs/api/korean.md) for API behavior and
+-[`benchmarks/KOREAN_DATASET.md`](../../benchmarks/KOREAN_DATASET.md) for benchmark limits and
+-commands.
++[`benchmarks/KOREAN_DATASET.md`](../../benchmarks/KOREAN_DATASET.md) for benchmark
++limits and commands.
+diff --git a/kokorog2p/ko/g2pk.py b/kokorog2p/ko/g2pk.py
+index e099d66..9425c7f 100644
+--- a/kokorog2p/ko/g2pk.py
++++ b/kokorog2p/ko/g2pk.py
+@@ -6,10 +6,10 @@ import re
+ import warnings
+
+ from jamo import h2j
++
+ from .data.idioms import IDIOMS
+ from .english import convert_eng
+ from .numerals import convert_num
+-
+ from .regular import link1, link2, link4
+ from .special import (
+     balb,
+diff --git a/kokorog2p/lexicons/registry.py b/kokorog2p/lexicons/registry.py
+index a187e01..9242d7e 100644
+--- a/kokorog2p/lexicons/registry.py
++++ b/kokorog2p/lexicons/registry.py
+@@ -75,7 +75,16 @@ def _external_spec(
+
+ _EXTERNAL_SPECS_BY_LANGUAGE: dict[str, tuple[LexiconSpec, ...]] = {
+     "en-us": (
+-        _external_spec("en-us", "gold", rating=4, phoneme_encoding="kokoro-v1"),
++        _external_spec(
++            "en-us",
++            "gold",
++            rating=4,
++            default_priority=None,
++            phoneme_encoding="kokoro-v1",
++        ),
++        _external_spec(
++            "en-us", "gold-expanded", rating=4, phoneme_encoding="kokoro-v1"
++        ),
+         _external_spec(
+             "en-us",
+             "lexhint",
+diff --git a/tests/test_en_gold_expanded_release.py b/tests/test_en_gold_expanded_release.py
+new file mode 100644
+index 0000000..e11e86c
+--- /dev/null
++++ b/tests/test_en_gold_expanded_release.py
+@@ -0,0 +1,95 @@
++from __future__ import annotations
++
++import gzip
++import hashlib
++import json
++import os
++from pathlib import Path
++
++import g2lex
++import pytest
++from lexphon import DataStore
++
++from kokorog2p.en.lexicon import Lexicon
++
++_RELEASE = "2026.12.20"
++_EXPANDED_SHA256 = "044648fb11751b4a80b91831746d545ebf5e89bf76ad0cfa59bc53464b646592"
++_BASELINE_SHA256 = "b216320b34bf856fe9be41f3aaec00702ff9f65d4ae7708d6972c3afe73d2e55"
++_SIDECAR_SHA256 = "744e432c218e438be1ade1decb65a2eb7642959c210e57293f1fbed3d615d980"
++
++
++def _sha256(path: Path) -> str:
++    digest = hashlib.sha256()
++    with path.open("rb") as stream:
++        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
++            digest.update(chunk)
++    return digest.hexdigest()
++
++
++@pytest.mark.integration
++@pytest.mark.skipif(
++    not os.environ.get("KOKOROG2P_EXTERNAL_LEXPHON_DATA"),
++    reason="released Lexphon data is not provisioned",
++)
++def test_released_en_us_gold_expanded_preserves_gold_and_decodes_once() -> None:
++    store = DataStore()
++    installed = {item["id"]: item for item in store.installed()}
++    baseline_info = installed["en-us:gold"]
++    expanded_info = installed["en-us:gold-expanded"]
++    assert baseline_info["data_version"] == _RELEASE
++    assert baseline_info["asset_sha256"] == _BASELINE_SHA256
++    assert expanded_info["data_version"] == _RELEASE
++    assert expanded_info["asset_sha256"] == _EXPANDED_SHA256
++
++    baseline = g2lex.open(store.path("en-us:gold"))
++    expanded = g2lex.open(store.path("en-us:gold-expanded"))
++    try:
++        assert len(baseline) == 356_764
++        assert len(expanded) == 752_041
++        assert all(expanded.get(key) == value for key, value in baseline.items())
++        assert expanded.get("unlived") == "ʌnlˈɪvd"
++
++        lexicon = Lexicon(lexicons=("gold-expanded",), store=store)
++        try:
++            hit = lexicon.lookup_hit("unlived")
++            assert hit is not None
++            assert hit.phoneme_encoding == "kokoro-v1"
++            assert lexicon.pronunciation_from_hit(hit) == "ʌnlˈɪvd"
++        finally:
++            lexicon.close()
++    finally:
++        baseline.close()
++        expanded.close()
++
++
++@pytest.mark.integration
++@pytest.mark.skipif(
++    not os.environ.get("KOKOROG2P_EN_US_GOLD_EXPANDED_SIDECAR_PATH"),
++    reason="released pronunciation provenance sidecar is not provisioned",
++)
++def test_released_en_us_gold_expanded_sidecar_marks_unlived_generated() -> None:
++    path = Path(os.environ["KOKOROG2P_EN_US_GOLD_EXPANDED_SIDECAR_PATH"])
++    assert _sha256(path) == _SIDECAR_SHA256
++
++    metadata = None
++    unlived = None
++    record_count = 0
++    with gzip.open(path, "rt", encoding="utf-8") as stream:
++        metadata = json.loads(next(stream))
++        for line in stream:
++            record = json.loads(line)
++            record_count += 1
++            if record.get("normalized_key") == "unlived":
++                unlived = record
++
++    assert metadata["asset_sha256"] == _EXPANDED_SHA256
++    assert metadata["data_version"] == _RELEASE
++    assert metadata["record_count"] == 1_374_675
++    assert record_count == metadata["record_count"]
++    assert unlived is not None
++    pronunciation = unlived["output_pronunciations"][0]
++    assert pronunciation["kokoro_v1"] == "ʌnlˈɪvd"
++    assert pronunciation["provenance_status"] == "generated_unreviewed"
++    source = pronunciation["source_references"][0]
++    assert source["source"] == "eSpeak-NG"
++    assert source["review_status"] == "unreviewed"
+diff --git a/tests/test_en_lexicon.py b/tests/test_en_lexicon.py
+index 1bc0fa4..6ac74e7 100644
+--- a/tests/test_en_lexicon.py
++++ b/tests/test_en_lexicon.py
+@@ -1,4 +1,8 @@
++import pytest
++from lexphon import DataStore, LexiconNotInstalledError
++
+ from kokorog2p.en import lexicon as en_lexicon
++from kokorog2p.en import phoneme_codec
+ from kokorog2p.en.lexicon import Lexicon
+ from kokorog2p.lexicons.runtime import LexiconHit
+
+@@ -38,6 +42,38 @@ def test_lookup_uses_one_external_gold_layer(monkeypatch) -> None:
+     lexicon.close()
+
+
++def test_default_lexicon_uses_expanded_for_us_and_gold_for_british(monkeypatch) -> None:
++    selected = FakeSelected({})
++    calls = []
++    monkeypatch.setattr(
++        en_lexicon,
++        "open_selected",
++        lambda language, names, **kwargs: calls.append((language, names)) or selected,
++    )
++
++    us = Lexicon()
++    british = Lexicon(british=True)
++    assert us.lexicons == ("gold-expanded",)
++    assert british.lexicons == ("gold",)
++    assert calls == [("en-us", ("gold-expanded",)), ("en-gb", ("gold",))]
++    us.close()
++    british.close()
++
++
++def test_missing_default_requires_explicit_install_without_downloading(
++    tmp_path, monkeypatch
++) -> None:
++    def fail_install(*args, **kwargs):
++        pytest.fail("default lexicon lookup must not install data")
++
++    monkeypatch.setattr(DataStore, "install", fail_install)
++    with pytest.raises(LexiconNotInstalledError) as error:
++        Lexicon(store=DataStore(tmp_path))
++
++    assert "lexphon data install en-us:gold-expanded" in str(error.value)
++    assert "lexphon data verify en-us:gold-expanded" in str(error.value)
++
++
+ def test_no_lexicon_selection_does_not_require_external_data(monkeypatch) -> None:
+     selected = FakeSelected({})
+     calls = []
+@@ -62,3 +98,24 @@ def test_mapping_values_support_tag_selection(monkeypatch) -> None:
+     assert lexicon.lookup("read", tag="VBP") == ("ɹid", 4)
+     assert lexicon.lookup("read", tag="NN") == ("ɹɛd", 4)
+     lexicon.close()
++
++
++def test_kokoro_v1_hit_is_not_converted_again(monkeypatch) -> None:
++    def fail_conversion(*args, **kwargs):
++        pytest.fail("kokoro-v1 pronunciation must pass through unchanged")
++
++    monkeypatch.setattr(phoneme_codec, "ipa_to_kokoro", fail_conversion)
++    hit = LexiconHit(
++        value="ʌnlˈɪvd",
++        name="gold-expanded",
++        rating=4,
++        kind="pronunciation",
++        phoneme_encoding="kokoro-v1",
++        lexicon_id="en-us:gold-expanded",
++        metadata={},
++    )
++
++    decoded = phoneme_codec.decode_hit(hit)
++    assert decoded is not None
++    assert decoded.source_pronunciation == "ʌnlˈɪvd"
++    assert decoded.pronunciation == "ʌnlˈɪvd"
+diff --git a/tests/test_ko_contract.py b/tests/test_ko_contract.py
+index 54fbf03..34eef40 100644
+--- a/tests/test_ko_contract.py
++++ b/tests/test_ko_contract.py
+@@ -91,7 +91,6 @@ def test_g2pkc_intermediate_regressions(source: str, expected: str) -> None:
+     assert g2p.phonemize(source) == expected
+
+
+-
+ def test_exact_counter_and_time_intermediate_outputs(monkeypatch) -> None:
+     class FakeMeCab:
+         def pos(self, text: str) -> list[tuple[str, str]]:
+@@ -106,6 +105,7 @@ def test_exact_counter_and_time_intermediate_outputs(monkeypatch) -> None:
+     assert g2p("3개", use_dict=True, to_syl=True) == "세개"
+     assert g2p("3시 30분", use_dict=True, to_syl=True) == "세시 삼십뿐"
+
++
+ def test_morphology_modes_without_backend(monkeypatch) -> None:
+     monkeypatch.setitem(sys.modules, "mecab", None)
+     monkeypatch.setitem(sys.modules, "mecab_ko", None)
+@@ -153,9 +153,9 @@ def test_legacy_morphology_options_warn_and_map() -> None:
+         assert KoreanG2P(use_mecab=False, lexicons=()).morphology == "off"
+     with pytest.warns(DeprecationWarning, match="use_mecab"):
+         with pytest.raises(ValueError, match="conflicts"):
++            KoreanG2P(morphology="off", use_mecab=True, lexicons=())
+
+
+-            KoreanG2P(morphology="off", use_mecab=True, lexicons=())
+ def _install_fake_nltk_cmudict(monkeypatch, cmudict) -> None:
+     fake_nltk = types.ModuleType("nltk")
+     fake_nltk.__path__ = []
+@@ -200,9 +200,7 @@ def test_missing_cmudict_error_is_actionable(monkeypatch) -> None:
+
+
+ def test_descriptive_pronunciation_is_public_and_tested() -> None:
+-    plain = KoreanG2P(
+-        morphology="off", output="jamo", to_syl=True, lexicons=()
+-    )
++    plain = KoreanG2P(morphology="off", output="jamo", to_syl=True, lexicons=())
+     descriptive = KoreanG2P(
+         morphology="off", descriptive=True, output="jamo", to_syl=True, lexicons=()
+     )
+diff --git a/tests/test_ko_differential.py b/tests/test_ko_differential.py
+index c110b39..2901428 100644
+--- a/tests/test_ko_differential.py
++++ b/tests/test_ko_differential.py
+@@ -93,7 +93,7 @@ def test_backend_divergence_is_recorded_as_intentional():
+             ("sample-backend", "fixture"): (
+                 "This backend uses Sino-Korean number reading."
+             )
+-        }
++        },
+     )
+
+     assert result["matches"] == 0
+diff --git a/tests/test_ko_spokenform.py b/tests/test_ko_spokenform.py
+index c41316a..3251b9c 100644
+--- a/tests/test_ko_spokenform.py
++++ b/tests/test_ko_spokenform.py
+@@ -58,7 +58,10 @@ def test_korean_dates_and_time_are_structured_replacements() -> None:
+         ("2026년 8월 30일", "이천이십육년 팔월 삼십일", 0, 12, "ko.date"),
+         ("18시 20분", "열여덟시 이십분", 13, 20, "ko.time"),
+     ]
+-    assert all(source[item.source_start : item.source_end] == item.source for item in prepared.source_replacements)
++    assert all(
++        source[item.source_start : item.source_end] == item.source
++        for item in prepared.source_replacements
++    )
+
+
+ def test_korean_money_and_units_preserve_replacement_offsets() -> None:
+@@ -82,7 +85,10 @@ def test_korean_money_and_units_preserve_replacement_offsets() -> None:
+         ("2kg", "이 킬로그램", 9, 12, 10, 16, "ko.quantity"),
+         ("30cm", "삼십 센티미터", 14, 18, 18, 25, "ko.quantity"),
+     ]
+-    assert all(source[item.source_start : item.source_end] == item.source for item in prepared.source_replacements)
++    assert all(
++        source[item.source_start : item.source_end] == item.source
++        for item in prepared.source_replacements
++    )
+
+
+ def test_korean_identifiers_and_ordinary_numbers_keep_provenance() -> None:
+diff --git a/tests/test_lexicon_registry.py b/tests/test_lexicon_registry.py
+index 83c3370..7392cea 100644
+--- a/tests/test_lexicon_registry.py
++++ b/tests/test_lexicon_registry.py
+@@ -6,7 +6,10 @@ from kokorog2p.lexicons import (
+
+
+ def test_consolidated_english_and_french_registry() -> None:
+-    assert available_lexicons("en-us") == ("gold", "lexhint")
++    assert available_lexicons("en-us") == ("gold", "gold-expanded", "lexhint")
++    assert get_lexicon_spec("en-us", "gold").default_priority is None
++    assert get_lexicon_spec("en-us", "gold-expanded").id == "en-us:gold-expanded"
++    assert get_lexicon_spec("en-us", "gold-expanded").default_priority == 10
+     assert available_lexicons("en-gb") == ("gold", "lexhint")
+     assert available_lexicons("fr-fr") == ("gold",)
+     assert get_lexicon_spec("en-us", "gold").id == "en-us:gold"
+@@ -27,7 +30,9 @@ def test_unrelated_external_lexicons_remain_available() -> None:
+
+
+ def test_defaults_and_explicit_selection() -> None:
+-    assert normalize_lexicon_selection("en-us", None) == ("gold",)
++    assert normalize_lexicon_selection("en-us", None) == ("gold-expanded",)
++    assert normalize_lexicon_selection("en-gb", None) == ("gold",)
++    assert normalize_lexicon_selection("en-us", "gold-expanded") == ("gold-expanded",)
+     assert normalize_lexicon_selection("en-us", "gold") == ("gold",)
+     assert normalize_lexicon_selection("en-us", ("gold",)) == ("gold",)
+     assert normalize_lexicon_selection("en-us", ()) == ()
+@@ -39,7 +44,12 @@ def test_silver_is_not_an_english_option() -> None:
+         try:
+             normalize_lexicon_selection(language, "silver")
+         except ValueError as exc:
+-            assert "Available lexicons: gold, lexhint" in str(exc)
++            expected = (
++                "gold, gold-expanded, lexhint"
++                if language == "en-us"
++                else "gold, lexhint"
++            )
++            assert f"Available lexicons: {expected}" in str(exc)
+         else:
+             raise AssertionError("silver was accepted")
+
+@@ -55,6 +65,6 @@ def test_duplicate_and_unknown_names_fail() -> None:
+     try:
+         normalize_lexicon_selection("en-us", "missing")
+     except ValueError as exc:
+-        assert "gold" in str(exc)
++        assert "gold-expanded" in str(exc)
+     else:
+         raise AssertionError("unknown selection was accepted")

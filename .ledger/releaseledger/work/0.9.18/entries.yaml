@@ -1,0 +1,79 @@
+schema: releaseledger.entry-batch.v1
+operation: create
+schema_version: 1
+object_type: release_entry_batch
+release_version: 0.9.18
+git_base_ref: df426bc07974717ce5de2733b6b19d6d496822f4
+git_base_sha: df426bc07974717ce5de2733b6b19d6d496822f4
+git_head_ref: 071fcf38556bda95ad6bb91818507de22a881fa2
+git_head_sha: 071fcf38556bda95ad6bb91818507de22a881fa2
+git_object_format: sha1
+include_merges: nontrivial
+entries:
+  - kind: added
+    summary:
+      Added Korean pronunciation handling for idioms, numerals and Latin text using
+      explicitly provisioned CMUdict
+    status: accepted
+    source_refs:
+      - git:eacd93d9cf97e66f2b61a4d53ddacb9ab1c7552f
+    paths:
+      - README.md
+      - benchmarks/KOREAN_DATASET.md
+      - benchmarks/benchmark_ko_differential.py
+      - benchmarks/data/ko_differential.json
+      - docs/api/korean.md
+      - docs/index.md
+      - docs/installation.md
+      - docs/languages.md
+      - kokorog2p/ko/README.md
+      - kokorog2p/ko/data/idioms.py
+      - kokorog2p/ko/english.py
+      - kokorog2p/ko/g2p.py
+      - kokorog2p/ko/g2pk.py
+      - kokorog2p/ko/numerals.py
+      - tests/test_ko_contract.py
+      - tests/test_ko_differential.py
+      - tests/test_ko_g2p.py
+      - tests/test_ko_spokenform.py
+    sources:
+      - git:eacd93d9cf97e66f2b61a4d53ddacb9ab1c7552f
+    prs: []
+    issues: []
+    contributors:
+      - "@holgern"
+  - kind: changed
+    summary:
+      Changed US English to default to the expanded Gold lexicon while retaining the
+      original Gold asset as an explicit option
+    status: accepted
+    source_refs:
+      - git:41b52cca5ddadff2f0cd2fe774f527d135e6cdca
+    paths:
+      - README.md
+      - benchmarks/KOREAN_DATASET.md
+      - benchmarks/benchmark_ko_differential.py
+      - docs/advanced.md
+      - docs/api/english.md
+      - docs/api/korean.md
+      - docs/en/PROVENANCE.md
+      - docs/index.md
+      - docs/installation.md
+      - docs/languages.md
+      - docs/lexicons.md
+      - kokorog2p/en/lexicon.py
+      - kokorog2p/ko/README.md
+      - kokorog2p/ko/g2pk.py
+      - kokorog2p/lexicons/registry.py
+      - tests/test_en_gold_expanded_release.py
+      - tests/test_en_lexicon.py
+      - tests/test_ko_contract.py
+      - tests/test_ko_differential.py
+      - tests/test_ko_spokenform.py
+      - tests/test_lexicon_registry.py
+    sources:
+      - git:41b52cca5ddadff2f0cd2fe774f527d135e6cdca
+    prs: []
+    issues: []
+    contributors:
+      - "@holgern"
