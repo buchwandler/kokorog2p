@@ -131,3 +131,36 @@ def test_existing_plural_suffixes(monkeypatch: pytest.MonkeyPatch) -> None:
     assert lexicon("dogs") == ("dˈɑdz", 4)
     assert lexicon("buses") == ("bʌsᵻz", 4)
     lexicon.close()
+
+
+@pytest.mark.parametrize(
+    ("stem", "expected_us", "expected_gb"),
+    [
+        ("ˈkæt", "ˈkæts", "ˈkæts"),
+        ("ɡɪp", "ɡɪps", "ɡɪps"),
+        ("ɡɪt", "ɡɪts", "ɡɪts"),
+        ("bʊk", "bʊks", "bʊks"),
+        ("hɛf", "hɛfs", "hɛfs"),
+        ("kʌθ", "kʌθs", "kʌθs"),
+        ("bʌs", "bʌsᵻz", "bʌsɪz"),
+        ("bʌz", "bʌzᵻz", "bʌzɪz"),
+        ("bɪʃ", "bɪʃᵻz", "bɪʃɪz"),
+        ("mɪʒ", "mɪʒᵻz", "mɪʒɪz"),
+        ("dɪʧ", "dɪʧᵻz", "dɪʧɪz"),
+        ("dɪʤ", "dɪʤᵻz", "dɪʤɪz"),
+        ("ˈt͡ʃ", "ˈt͡ʃᵻz", "ˈt͡ʃɪz"),
+        ("d͡ʒ", "d͡ʒᵻz", "d͡ʒɪz"),
+        ("dˈɑɡ", "dˈɑɡz", "dˈɑɡz"),
+    ],
+)
+def test_s_suffix_allomorphs_for_us_and_british(
+    stem: str, expected_us: str, expected_gb: str
+) -> None:
+    us = Lexicon(british=False, lexicons=())
+    british = Lexicon(british=True, lexicons=())
+    try:
+        assert us.add_s_suffix(stem) == expected_us
+        assert british.add_s_suffix(stem) == expected_gb
+    finally:
+        us.close()
+        british.close()

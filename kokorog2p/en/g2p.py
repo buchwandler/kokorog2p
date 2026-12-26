@@ -16,7 +16,7 @@ from kokorog2p.lexicons.evidence import LexiconEvidence
 from kokorog2p.lexicons.lexphon_backend import LexphonBackend, provider_metadata
 from kokorog2p.lexicons.registry import FileLexiconSource
 from kokorog2p.phonemes import from_espeak, from_goruut
-from kokorog2p.pipeline.models import PhonemeSource, ProcessedText
+from kokorog2p.pipeline.models import PhonemeSource, ProcessedText, ProcessingToken
 from kokorog2p.pipeline.tokenizer import RegexTokenizer, SpacyTokenizer
 from kokorog2p.spacy_models import resolve_spacy_model
 from kokorog2p.token import GToken
@@ -581,7 +581,9 @@ class EnglishG2P(G2PBase):
 
         # Tokenize
         if self.use_spacy:
-            processing_tokens = self.spacy_tokenizer.tokenize(normalized_text)
+            processing_tokens = self._merge_spacy_possessive_tokens(
+                self.spacy_tokenizer.tokenize(normalized_text)
+            )
         else:
             processing_tokens = self.regex_tokenizer.tokenize(normalized_text)
 
@@ -700,6 +702,27 @@ class EnglishG2P(G2PBase):
             return self.normalizer.normalize_for_g2p(text)
         return self.normalizer(text)
 
+    @staticmethod
+    def _merge_spacy_possessive_tokens(
+        tokens: list[ProcessingToken],
+    ) -> list[ProcessingToken]:
+        """Keep a possessive suffix with its stem after spaCy tokenization."""
+        merged: list[ProcessingToken] = []
+        for token in tokens:
+            if (
+                token.text == "'s"
+                and merged
+                and merged[-1].text[-1:].isalnum()
+                and merged[-1].char_end == token.char_start
+            ):
+                stem = merged[-1]
+                stem.text += token.text
+                stem.char_end = token.char_end
+                stem.whitespace = token.whitespace
+                continue
+            merged.append(token)
+        return merged
+
     def _tokenize_spacy(self, text: str) -> list[GToken]:
         """Tokenize text using spaCy with custom contraction handling.
 
@@ -715,7 +738,9 @@ class EnglishG2P(G2PBase):
         normalized_text = self._normalize_input(text)
 
         # Tokenize using spaCy tokenizer
-        processing_tokens = self.spacy_tokenizer.tokenize(normalized_text)
+        processing_tokens = self._merge_spacy_possessive_tokens(
+            self.spacy_tokenizer.tokenize(normalized_text)
+        )
 
         # Convert ProcessingToken to GToken and handle punctuation
         tokens: list[GToken] = []

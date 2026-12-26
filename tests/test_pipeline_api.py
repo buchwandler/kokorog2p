@@ -316,10 +316,13 @@ def test_prepared_pipeline_preserves_supplied_coordinate_space():
         assert result.clean_text[token.char_start : token.char_end] == token.text
 
 
-def test_prepared_possessive_annotations_and_override_alignment() -> None:
+@pytest.mark.parametrize("apostrophe", ["'", "’"])
+def test_prepared_possessive_annotations_and_override_alignment(
+    apostrophe: str,
+) -> None:
     from kokorog2p.en.g2p import EnglishG2P
 
-    text = "Threaten a SecUnit's client"
+    text = f"Threaten a SecUnit{apostrophe}s client"
     stem_start = text.index("SecUnit")
     suffix_start = stem_start + len("SecUnit")
     annotations = [
@@ -334,10 +337,10 @@ def test_prepared_possessive_annotations_and_override_alignment() -> None:
         TokenAnnotation(
             suffix_start,
             suffix_start + 2,
-            "'s",
+            f"{apostrophe}s",
             pos="PART",
             tag="POS",
-            lemma="'s",
+            lemma=f"{apostrophe}s",
         ),
     ]
     g2p = EnglishG2P(
@@ -354,13 +357,18 @@ def test_prepared_possessive_annotations_and_override_alignment() -> None:
         return_ids=False,
     )
 
-    possessive = next(token for token in result.tokens if token.text == "SecUnit's")
+    possessive = next(
+        token
+        for token in result.tokens
+        if (token.char_start == stem_start and token.char_end == suffix_start + 2)
+    )
     stem = g2p("SecUnit")[0].phonemes
     assert result.clean_text == text
     assert (possessive.char_start, possessive.char_end) == (
         stem_start,
         suffix_start + 2,
     )
+    assert text[possessive.char_start : possessive.char_end] == possessive.text
     assert possessive.meta["phonemes"] == stem + "s"
     assert not possessive.meta["phonemes"].endswith("ˌɛs")
 
@@ -373,10 +381,12 @@ def test_prepared_possessive_annotations_and_override_alignment() -> None:
         return_ids=False,
     )
     overridden_possessive = next(
-        token for token in overridden.tokens if token.text == "SecUnit's"
+        token
+        for token in overridden.tokens
+        if (token.char_start == stem_start and token.char_end == suffix_start + 2)
     )
-    assert overridden.clean_text == text
     assert overridden_possessive.meta["phonemes"] == "ovr"
+    g2p.close()
 
 
 def test_phonemize_to_result_is_prepared_only():

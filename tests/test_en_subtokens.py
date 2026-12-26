@@ -67,16 +67,23 @@ class _ControlledEnglishLexicon:
         pronunciation = self.pronunciations.get(word)
         return pronunciation, 4 if pronunciation is not None else None
 
+    def lookup(self, word, tag=None, stress=None, ctx=None):
+        return self.pronunciations.get(word)
+
     def lookup_hit(self, word):
         return None
+
+    def close(self):
+        pass
 
     def add_s_suffix(self, stem):
         return self._s(stem)
 
 
-def _controlled_g2p() -> EnglishG2P:
+def _controlled_g2p(*, use_spacy: bool = False) -> EnglishG2P:
     g2p = EnglishG2P(
-        use_spacy=False,
+        use_spacy=use_spacy,
+        spacy_model="en_core_web_sm" if use_spacy else None,
         use_espeak_fallback=False,
         resolve_heteronyms=False,
         lexicons=(),
@@ -114,15 +121,39 @@ def test_compound_possessives_use_suffix_allomorph_and_source_span(
     }
 
 
-def test_english_subtoken_possessive_normal_and_debug_paths_match() -> None:
-    g2p = _controlled_g2p()
+@pytest.mark.parametrize("use_spacy", [False, True])
+def test_english_subtoken_possessive_normal_and_debug_paths_match(
+    use_spacy: bool,
+) -> None:
+    if use_spacy:
+        spacy = pytest.importorskip("spacy")
+        if not spacy.util.is_package("en_core_web_sm"):
+            pytest.skip("en_core_web_sm is not installed")
 
-    normal = g2p("SecUnit's")[0]
-    debug = g2p.process_with_debug("SecUnit's").tokens[0]
+    g2p = _controlled_g2p(use_spacy=use_spacy)
+    try:
+        normal = g2p("SecUnit’s")[0]
+        debug_result = g2p.process_with_debug("SecUnit’s")
+        debug = debug_result.tokens[0]
+        subtokens = normal.get("subtokens")
 
-    assert normal.phonemes == debug.phoneme
-    assert normal.get("subtokens") == debug.language_metadata["subtokens"]
-    assert normal.phonemes.endswith("ts")
+        assert normal.text == "SecUnit's"
+        assert normal.phonemes == debug.phoneme
+        assert subtokens == debug.language_metadata["subtokens"]
+        assert normal.phonemes.endswith("ts")
+        assert subtokens[-1] == {
+            "text": "'s",
+            "start": 7,
+            "end": 9,
+            "phonemes": "s",
+            "source": "suffix",
+        }
+        assert (normal.get("char_start"), normal.get("char_end")) == (0, 9)
+        assert (debug.char_start, debug.char_end) == (0, 9)
+        assert debug_result.original == "SecUnit’s"
+        assert debug_result.normalized == "SecUnit's"
+    finally:
+        g2p.close()
 
 
 def test_subtoken_fallback_preserves_words_contractions_and_names() -> None:
@@ -166,3 +197,39 @@ def test_possessives_stay_local_around_punctuation() -> None:
     )
     assert g2p("client's")[0].phonemes == "klˈIənts"
     assert g2p("he's")[0].phonemes == "hiz"
+
+
+@pytest.mark.parametrize("use_spacy", [False, True])
+def test_possessive_fallback_works_with_real_tokenizer_paths(use_spacy: bool) -> None:
+    if use_spacy:
+        spacy = pytest.importorskip("spacy")
+        if not spacy.util.is_package("en_core_web_sm"):
+            pytest.skip("en_core_web_sm is not installed")
+
+    g2p = _controlled_g2p(use_spacy=use_spacy)
+    try:
+        tokens = g2p("SecUnit's, SecUnit’s. client's he's O'Connor UnlistedThing's")
+        by_text = {
+            token.text: token
+            for token in tokens
+            if token.text.isalnum() or "'" in token.text
+        }
+        possessives = [token for token in tokens if token.text == "SecUnit's"]
+
+        assert len(possessives) == 2
+        assert all(token.phonemes.endswith("ts") for token in possessives)
+        assert all(
+            token.get("subtokens")[-1]["source"] == "suffix" for token in possessives
+        )
+        assert by_text["client's"].phonemes == "klˈIənts"
+        assert by_text["client's"].get("subtokens") is None
+        assert by_text["he's"].phonemes == "hiz"
+        assert by_text["he's"].get("subtokens") is None
+        assert [item["text"] for item in by_text["O'Connor"].get("subtokens")] == [
+            "O",
+            "Connor",
+        ]
+        assert by_text["UnlistedThing's"].phonemes == g2p.unk
+        assert by_text["UnlistedThing's"].get("subtokens") is None
+    finally:
+        g2p.close()
