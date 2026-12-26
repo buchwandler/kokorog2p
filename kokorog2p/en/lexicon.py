@@ -431,6 +431,10 @@ class Lexicon:
             return stem + ("ɪ" if self.british else "ᵻ") + "z"
         return stem + "z"
 
+    def add_s_suffix(self, stem: str | None) -> str | None:
+        """Apply the English -s allomorph to an already resolved pronunciation."""
+        return self._s(stem)
+
     def stem_s(
         self,
         word: str,

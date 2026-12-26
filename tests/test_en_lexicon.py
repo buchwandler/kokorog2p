@@ -119,3 +119,15 @@ def test_kokoro_v1_hit_is_not_converted_again(monkeypatch) -> None:
     assert decoded is not None
     assert decoded.source_pronunciation == "ʌnlˈɪvd"
     assert decoded.pronunciation == "ʌnlˈɪvd"
+
+
+def test_existing_plural_suffixes(monkeypatch: pytest.MonkeyPatch) -> None:
+    selected = FakeSelected({"cat": "kæt", "dog": "dˈɑd", "bus": "bʌs"})
+    monkeypatch.setattr(en_lexicon, "open_selected", lambda *args, **kwargs: selected)
+    lexicon = Lexicon(lexicons=("gold",))
+
+    assert lexicon("cat") == ("kæt", 4)
+    assert lexicon("cats") == ("kæts", 4)
+    assert lexicon("dogs") == ("dˈɑdz", 4)
+    assert lexicon("buses") == ("bʌsᵻz", 4)
+    lexicon.close()

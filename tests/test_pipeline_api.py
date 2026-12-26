@@ -316,6 +316,69 @@ def test_prepared_pipeline_preserves_supplied_coordinate_space():
         assert result.clean_text[token.char_start : token.char_end] == token.text
 
 
+def test_prepared_possessive_annotations_and_override_alignment() -> None:
+    from kokorog2p.en.g2p import EnglishG2P
+
+    text = "Threaten a SecUnit's client"
+    stem_start = text.index("SecUnit")
+    suffix_start = stem_start + len("SecUnit")
+    annotations = [
+        TokenAnnotation(
+            stem_start,
+            suffix_start,
+            "SecUnit",
+            pos="PROPN",
+            tag="NNP",
+            lemma="SecUnit",
+        ),
+        TokenAnnotation(
+            suffix_start,
+            suffix_start + 2,
+            "'s",
+            pos="PART",
+            tag="POS",
+            lemma="'s",
+        ),
+    ]
+    g2p = EnglishG2P(
+        use_spacy=False,
+        use_espeak_fallback=False,
+        lexicons=("gold",),
+    )
+
+    result = phonemize_prepared(
+        text,
+        language="en-us",
+        annotations=annotations,
+        g2p=g2p,
+        return_ids=False,
+    )
+
+    possessive = next(token for token in result.tokens if token.text == "SecUnit's")
+    stem = g2p("SecUnit")[0].phonemes
+    assert result.clean_text == text
+    assert (possessive.char_start, possessive.char_end) == (
+        stem_start,
+        suffix_start + 2,
+    )
+    assert possessive.meta["phonemes"] == stem + "s"
+    assert not possessive.meta["phonemes"].endswith("ˌɛs")
+
+    overridden = phonemize_prepared(
+        text,
+        language="en-us",
+        annotations=annotations,
+        overrides=[OverrideSpan(stem_start, suffix_start + 2, {"ph": "ovr"})],
+        g2p=g2p,
+        return_ids=False,
+    )
+    overridden_possessive = next(
+        token for token in overridden.tokens if token.text == "SecUnit's"
+    )
+    assert overridden.clean_text == text
+    assert overridden_possessive.meta["phonemes"] == "ovr"
+
+
 def test_phonemize_to_result_is_prepared_only():
     g2p = _EchoG2P()
     result = phonemize_to_result(

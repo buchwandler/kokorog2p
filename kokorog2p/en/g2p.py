@@ -354,8 +354,12 @@ class EnglishG2P(G2PBase):
         ctx: TokenContext | None,
     ) -> tuple[str | None, int | None, tuple[EnglishSubtoken, ...]]:
         """Resolve lexical pieces before falling back for the source token."""
-        subtokens = split_english_lexical_token(text)
-        if len(subtokens) < 2:
+        suffix_start = len(text) - 2 if text.endswith(("'s", "’s")) else None
+        stem_text = text[:suffix_start] if suffix_start is not None else text
+        subtokens = split_english_lexical_token(stem_text)
+        if not subtokens:
+            return None, None, ()
+        if suffix_start is None and len(subtokens) < 2:
             return None, None, ()
 
         def resolve(
@@ -390,6 +394,21 @@ class EnglishG2P(G2PBase):
         children, ratings = resolved
         resolve_compound_stress(children, british=self.is_british)
         phonemes = "".join(item.phonemes or "" for item in children)
+        if suffix_start is not None:
+            inflected = self.lexicon.add_s_suffix(phonemes)
+            if inflected is None:
+                return None, None, ()
+            suffix_phonemes = inflected[len(phonemes) :]
+            children.append(
+                EnglishSubtoken(
+                    text[suffix_start:],
+                    suffix_start,
+                    len(text),
+                    suffix_phonemes,
+                    "suffix",
+                )
+            )
+            phonemes = inflected
         return phonemes, min(ratings), tuple(children)
 
     @staticmethod
