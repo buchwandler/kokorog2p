@@ -1,0 +1,18 @@
+rows:
+  - sha: fa41ab17102b527a2923007ec66a22b8244f60fc
+    inspected: true
+    inspected_paths:
+      - kokorog2p/en/g2p.py
+      - kokorog2p/en/lexicon.py
+      - tests/test_en_lexicon.py
+      - tests/test_en_subtokens.py
+      - tests/test_pipeline_api.py
+    observed_behavior:
+      "Resolved English possessive stems receive the appropriate s, z, or vowel-plus-z
+      suffix, with suffix subtoken metadata and source offsets preserved"
+    public_impact: public
+    decision: accepted
+    target_entry_key: null
+    target_entry_id: null
+    notes: ""
+    stale: false

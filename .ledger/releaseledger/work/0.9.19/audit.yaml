@@ -1,0 +1,33 @@
+schema_version: 1
+object_type: commit_audit_sheet
+versioning:
+  schema_version: 1
+  revision: 1
+release_version: 0.9.19
+git_base_ref: v0.9.18
+git_base_sha: 9687071be278ae6a56c221d857b9dbf84afe383c
+git_head_ref: HEAD
+git_head_sha: fa41ab17102b527a2923007ec66a22b8244f60fc
+git_range: 9687071be278ae6a56c221d857b9dbf84afe383c..fa41ab17102b527a2923007ec66a22b8244f60fc
+commit_count: 1
+rows:
+  - sha: fa41ab17102b527a2923007ec66a22b8244f60fc
+    source_ref: git:fa41ab17102b527a2923007ec66a22b8244f60fc
+    short_sha: fa41ab1
+    changed_paths:
+      - kokorog2p/en/g2p.py
+      - kokorog2p/en/lexicon.py
+      - tests/test_en_lexicon.py
+      - tests/test_en_subtokens.py
+      - tests/test_pipeline_api.py
+    stats:
+      files_changed: 5
+      insertions: 229
+      deletions: 2
+    inspected: false
+    inspected_paths: []
+    observed_behavior: ""
+    public_impact: unknown
+    decision: needs_review
+    stale: false
+    evidence_subject: "fix: suffix s"

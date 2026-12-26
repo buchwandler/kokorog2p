@@ -1,0 +1,14 @@
+{
+  "base_ref": "9687071be278ae6a56c221d857b9dbf84afe383c",
+  "base_sha": "9687071be278ae6a56c221d857b9dbf84afe383c",
+  "candidate_count": 1,
+  "commit_count": 1,
+  "git_object_format": "sha1",
+  "head_ref": "fa41ab17102b527a2923007ec66a22b8244f60fc",
+  "head_sha": "fa41ab17102b527a2923007ec66a22b8244f60fc",
+  "include_merges": "nontrivial",
+  "kind": "git_range_summary",
+  "merge_commit_count": 0,
+  "merge_commits_skipped": 0,
+  "range": "9687071be278ae6a56c221d857b9dbf84afe383c..fa41ab17102b527a2923007ec66a22b8244f60fc"
+}

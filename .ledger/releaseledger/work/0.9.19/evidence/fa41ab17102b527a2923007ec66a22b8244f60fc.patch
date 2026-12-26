@@ -1,0 +1,298 @@
+ kokorog2p/en/g2p.py        |  23 +++++++-
+ kokorog2p/en/lexicon.py    |   4 ++
+ tests/test_en_lexicon.py   |  12 +++++
+ tests/test_en_subtokens.py | 129 +++++++++++++++++++++++++++++++++++++++++++++
+ tests/test_pipeline_api.py |  63 ++++++++++++++++++++++
+ 5 files changed, 229 insertions(+), 2 deletions(-)
+
+diff --git a/kokorog2p/en/g2p.py b/kokorog2p/en/g2p.py
+index 590fcde..834e320 100644
+--- a/kokorog2p/en/g2p.py
++++ b/kokorog2p/en/g2p.py
+@@ -354,8 +354,12 @@ class EnglishG2P(G2PBase):
+         ctx: TokenContext | None,
+     ) -> tuple[str | None, int | None, tuple[EnglishSubtoken, ...]]:
+         """Resolve lexical pieces before falling back for the source token."""
+-        subtokens = split_english_lexical_token(text)
+-        if len(subtokens) < 2:
++        suffix_start = len(text) - 2 if text.endswith(("'s", "’s")) else None
++        stem_text = text[:suffix_start] if suffix_start is not None else text
++        subtokens = split_english_lexical_token(stem_text)
++        if not subtokens:
++            return None, None, ()
++        if suffix_start is None and len(subtokens) < 2:
+             return None, None, ()
+
+         def resolve(
+@@ -390,6 +394,21 @@ class EnglishG2P(G2PBase):
+         children, ratings = resolved
+         resolve_compound_stress(children, british=self.is_british)
+         phonemes = "".join(item.phonemes or "" for item in children)
++        if suffix_start is not None:
++            inflected = self.lexicon.add_s_suffix(phonemes)
++            if inflected is None:
++                return None, None, ()
++            suffix_phonemes = inflected[len(phonemes) :]
++            children.append(
++                EnglishSubtoken(
++                    text[suffix_start:],
++                    suffix_start,
++                    len(text),
++                    suffix_phonemes,
++                    "suffix",
++                )
++            )
++            phonemes = inflected
+         return phonemes, min(ratings), tuple(children)
+
+     @staticmethod
+diff --git a/kokorog2p/en/lexicon.py b/kokorog2p/en/lexicon.py
+index 415671e..ca4512f 100644
+--- a/kokorog2p/en/lexicon.py
++++ b/kokorog2p/en/lexicon.py
+@@ -431,6 +431,10 @@ class Lexicon:
+             return stem + ("ɪ" if self.british else "ᵻ") + "z"
+         return stem + "z"
+
++    def add_s_suffix(self, stem: str | None) -> str | None:
++        """Apply the English -s allomorph to an already resolved pronunciation."""
++        return self._s(stem)
++
+     def stem_s(
+         self,
+         word: str,
+diff --git a/tests/test_en_lexicon.py b/tests/test_en_lexicon.py
+index 6ac74e7..e6a4280 100644
+--- a/tests/test_en_lexicon.py
++++ b/tests/test_en_lexicon.py
+@@ -119,3 +119,15 @@ def test_kokoro_v1_hit_is_not_converted_again(monkeypatch) -> None:
+     assert decoded is not None
+     assert decoded.source_pronunciation == "ʌnlˈɪvd"
+     assert decoded.pronunciation == "ʌnlˈɪvd"
++
++
++def test_existing_plural_suffixes(monkeypatch: pytest.MonkeyPatch) -> None:
++    selected = FakeSelected({"cat": "kæt", "dog": "dˈɑd", "bus": "bʌs"})
++    monkeypatch.setattr(en_lexicon, "open_selected", lambda *args, **kwargs: selected)
++    lexicon = Lexicon(lexicons=("gold",))
++
++    assert lexicon("cat") == ("kæt", 4)
++    assert lexicon("cats") == ("kæts", 4)
++    assert lexicon("dogs") == ("dˈɑdz", 4)
++    assert lexicon("buses") == ("bʌsᵻz", 4)
++    lexicon.close()
+diff --git a/tests/test_en_subtokens.py b/tests/test_en_subtokens.py
+index d72555e..0f78e7c 100644
+--- a/tests/test_en_subtokens.py
++++ b/tests/test_en_subtokens.py
+@@ -1,3 +1,7 @@
++import pytest
++
++from kokorog2p.en.g2p import EnglishG2P
++from kokorog2p.en.lexicon import Lexicon
+ from kokorog2p.en.subtokens import split_english_lexical_token
+
+
+@@ -37,3 +41,128 @@ def test_subtoken_offsets_are_source_offsets() -> None:
+         ("A", 0, 1),
+         ("B", 2, 3),
+     ]
++
++
++class _ControlledEnglishLexicon:
++    _s = Lexicon._s
++
++    def __init__(self) -> None:
++        self.british = False
++        self.pronunciations = {
++            "Sec": "sˌɛk",
++            "Unit": "jˈunət",
++            "Med": "mˈɛd",
++            "Bot": "bˌɑt",
++            "Alpha": "ˈælfə",
++            "Pet": "pɛt",
++            "Dog": "dˈɑd",
++            "Bus": "bʌs",
++            "he's": "hiz",
++            "O": "ˌO",
++            "client's": "klˈIənts",
++            "Connor": "ˈkɑnəɹ",
++        }
++
++    def __call__(self, word, tag=None, stress=None, ctx=None):
++        pronunciation = self.pronunciations.get(word)
++        return pronunciation, 4 if pronunciation is not None else None
++
++    def lookup_hit(self, word):
++        return None
++
++    def add_s_suffix(self, stem):
++        return self._s(stem)
++
++
++def _controlled_g2p() -> EnglishG2P:
++    g2p = EnglishG2P(
++        use_spacy=False,
++        use_espeak_fallback=False,
++        resolve_heteronyms=False,
++        lexicons=(),
++    )
++    g2p.lexicon = _ControlledEnglishLexicon()
++    return g2p
++
++
++@pytest.mark.parametrize(
++    ("word", "suffix"),
++    [
++        ("SecUnit's", "s"),
++        ("SecUnit’s", "s"),
++        ("MedBot's", "s"),
++        ("AlphaPet's", "s"),
++        ("AlphaDog's", "z"),
++        ("AlphaBus's", "ᵻz"),
++    ],
++)
++def test_compound_possessives_use_suffix_allomorph_and_source_span(
++    word: str, suffix: str
++) -> None:
++    g2p = _controlled_g2p()
++
++    token = g2p(word)[0]
++
++    assert token.phonemes.endswith(suffix)
++    suffix_subtoken = token.get("subtokens")[-1]
++    assert suffix_subtoken == {
++        "text": "'s",
++        "start": len(word) - 2,
++        "end": len(word),
++        "phonemes": suffix,
++        "source": "suffix",
++    }
++
++
++def test_english_subtoken_possessive_normal_and_debug_paths_match() -> None:
++    g2p = _controlled_g2p()
++
++    normal = g2p("SecUnit's")[0]
++    debug = g2p.process_with_debug("SecUnit's").tokens[0]
++
++    assert normal.phonemes == debug.phoneme
++    assert normal.get("subtokens") == debug.language_metadata["subtokens"]
++    assert normal.phonemes.endswith("ts")
++
++
++def test_subtoken_fallback_preserves_words_contractions_and_names() -> None:
++    g2p = _controlled_g2p()
++
++    plain = g2p("SecUnit")[0]
++    contraction = g2p("he's")[0]
++    name = g2p("O'Connor")[0]
++    unresolved = g2p("UnlistedThing's")[0]
++
++    assert plain.get("subtokens")[-1]["source"] == "lexicon"
++    assert not any(item["source"] == "suffix" for item in plain.get("subtokens"))
++    assert contraction.phonemes == "hiz"
++    assert contraction.get("subtokens") is None
++    assert [item["text"] for item in name.get("subtokens")] == ["O", "Connor"]
++    assert not any(item["source"] == "suffix" for item in name.get("subtokens"))
++    assert unresolved.phonemes == g2p.unk
++    assert unresolved.get("subtokens") is None
++
++
++def test_possessives_stay_local_around_punctuation() -> None:
++    g2p = _controlled_g2p()
++    text = "\"SecUnit's, SecUnit’s. MedBot's! client's he's O'Connor.\""
++
++    tokens = g2p(text)
++    possessives = [
++        token
++        for token in tokens
++        if token.get("subtokens")
++        if token.get("subtokens") and token.get("subtokens")[-1]["source"] == "suffix"
++    ]
++
++    assert [token.text for token in possessives] == [
++        "SecUnit's",
++        "SecUnit's",
++        "MedBot's",
++    ]
++    assert all(
++        token.get("subtokens")[-1]["start"] == len(token.text) - 2
++        for token in possessives
++    )
++    assert g2p("client's")[0].phonemes == "klˈIənts"
++    assert g2p("he's")[0].phonemes == "hiz"
+diff --git a/tests/test_pipeline_api.py b/tests/test_pipeline_api.py
+index a41fd23..5038ed5 100644
+--- a/tests/test_pipeline_api.py
++++ b/tests/test_pipeline_api.py
+@@ -316,6 +316,69 @@ def test_prepared_pipeline_preserves_supplied_coordinate_space():
+         assert result.clean_text[token.char_start : token.char_end] == token.text
+
+
++def test_prepared_possessive_annotations_and_override_alignment() -> None:
++    from kokorog2p.en.g2p import EnglishG2P
++
++    text = "Threaten a SecUnit's client"
++    stem_start = text.index("SecUnit")
++    suffix_start = stem_start + len("SecUnit")
++    annotations = [
++        TokenAnnotation(
++            stem_start,
++            suffix_start,
++            "SecUnit",
++            pos="PROPN",
++            tag="NNP",
++            lemma="SecUnit",
++        ),
++        TokenAnnotation(
++            suffix_start,
++            suffix_start + 2,
++            "'s",
++            pos="PART",
++            tag="POS",
++            lemma="'s",
++        ),
++    ]
++    g2p = EnglishG2P(
++        use_spacy=False,
++        use_espeak_fallback=False,
++        lexicons=("gold",),
++    )
++
++    result = phonemize_prepared(
++        text,
++        language="en-us",
++        annotations=annotations,
++        g2p=g2p,
++        return_ids=False,
++    )
++
++    possessive = next(token for token in result.tokens if token.text == "SecUnit's")
++    stem = g2p("SecUnit")[0].phonemes
++    assert result.clean_text == text
++    assert (possessive.char_start, possessive.char_end) == (
++        stem_start,
++        suffix_start + 2,
++    )
++    assert possessive.meta["phonemes"] == stem + "s"
++    assert not possessive.meta["phonemes"].endswith("ˌɛs")
++
++    overridden = phonemize_prepared(
++        text,
++        language="en-us",
++        annotations=annotations,
++        overrides=[OverrideSpan(stem_start, suffix_start + 2, {"ph": "ovr"})],
++        g2p=g2p,
++        return_ids=False,
++    )
++    overridden_possessive = next(
++        token for token in overridden.tokens if token.text == "SecUnit's"
++    )
++    assert overridden.clean_text == text
++    assert overridden_possessive.meta["phonemes"] == "ovr"
++
++
+ def test_phonemize_to_result_is_prepared_only():
+     g2p = _EchoG2P()
+     result = phonemize_to_result(

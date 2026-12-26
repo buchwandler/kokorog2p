@@ -1,0 +1,30 @@
+{
+  "candidate_count": 1,
+  "candidates": [
+    {
+      "additions": 229,
+      "deletions": 2,
+      "patch_file": "fa41ab17102b527a2923007ec66a22b8244f60fc.patch",
+      "patch_sha256": "0eabfa56b013327463194bf5ebc10137909fad378dff7d342d7b7b50271539a6",
+      "paths": [
+        "kokorog2p/en/g2p.py",
+        "kokorog2p/en/lexicon.py",
+        "tests/test_en_lexicon.py",
+        "tests/test_en_subtokens.py",
+        "tests/test_pipeline_api.py"
+      ],
+      "sha": "fa41ab17102b527a2923007ec66a22b8244f60fc",
+      "short_sha": "fa41ab1",
+      "source_ref": "git:fa41ab17102b527a2923007ec66a22b8244f60fc"
+    }
+  ],
+  "git_base_ref": "9687071be278ae6a56c221d857b9dbf84afe383c",
+  "git_base_sha": "9687071be278ae6a56c221d857b9dbf84afe383c",
+  "git_head_ref": "fa41ab17102b527a2923007ec66a22b8244f60fc",
+  "git_head_sha": "fa41ab17102b527a2923007ec66a22b8244f60fc",
+  "git_object_format": "sha1",
+  "include_merges": "nontrivial",
+  "object_type": "git_evidence_manifest",
+  "release_version": "0.9.19",
+  "schema_version": 1
+}
