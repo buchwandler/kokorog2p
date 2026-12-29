@@ -357,9 +357,7 @@ class EnglishG2P(G2PBase):
         standalone: bool,
     ) -> LexiconResolution:
         if isinstance(self.lexicon, Lexicon):
-            return self.lexicon.resolve(
-                word, tag, stress, ctx, standalone=standalone
-            )
+            return self.lexicon.resolve(word, tag, stress, ctx, standalone=standalone)
         phonemes, rating = self.lexicon(word, tag, stress, ctx)
         return LexiconResolution(phonemes, rating)
 
@@ -392,9 +390,7 @@ class EnglishG2P(G2PBase):
             start: int, end: int
         ) -> tuple[list[EnglishSubtoken], list[int]] | None:
             word = "".join(item.text for item in subtokens[start:end])
-            resolution = self._resolve_lexicon(
-                word, tag, None, ctx, standalone=False
-            )
+            resolution = self._resolve_lexicon(word, tag, None, ctx, standalone=False)
             phonemes, rating = resolution.phonemes, resolution.rating
             if phonemes is not None:
                 first = subtokens[start]
@@ -523,6 +519,7 @@ class EnglishG2P(G2PBase):
                 "phoneme_encoding": hit.phoneme_encoding,
             },
         )
+
     def _record_processing_lexicon_provenance(
         self,
         token: ProcessingToken,

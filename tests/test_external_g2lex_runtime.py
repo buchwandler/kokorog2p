@@ -78,8 +78,6 @@ def test_external_runtime_opens_read_only_and_keys_cache_by_store(
     assert all(handle.closed for handle in handles)
 
 
-
-
 def test_gold_expanded_resource_cache_includes_baseline_identity(
     monkeypatch, tmp_path
 ) -> None:
@@ -111,6 +109,7 @@ def test_gold_expanded_resource_cache_includes_baseline_identity(
     runtime.clear_resource_cache()
     assert all(handle.closed for handle in handles)
 
+
 def test_missing_external_asset_is_actionable(tmp_path) -> None:
     with pytest.raises(
         LexiconNotInstalledError,
@@ -119,7 +118,6 @@ def test_missing_external_asset_is_actionable(tmp_path) -> None:
         runtime.open_selected(
             "en-us", ("gold",), store=FakeStore(tmp_path, available=False)
         )
-
 
 
 def test_gold_expanded_contract_accepts_replacement_data_version(

@@ -32,11 +32,23 @@ selected source value
     -> Kokoro inventory validation
 ```
 
-The latest public `en-us:gold-expanded` release is `data-2026.12.24`, an immutable combined v1 artifact. Its release sidecar describes the v1 LexHint inventory and generated eSpeak values; that release's metadata and approvals do not transfer to a v2 build.
+The latest public `en-us:gold-expanded` release is `data-2026.12.24`, an immutable
+combined v1 artifact. Its release sidecar describes the v1 LexHint inventory and
+generated eSpeak values; that release's metadata and approvals do not transfer to a v2
+build.
 
-Task-0025 prepares a v2 generated-only candidate under the same future public ID, layered over a separately installed `en-us:gold` baseline. LexHint supplies spelling inventory only; generated additions use pinned eSpeak-NG and the KokoroG2P converter. The full audit and deterministic review packet are candidate-bound. The packet remains unreviewed, and listening, licensing and publication approvals have not run. In v2, `unlived` is a separate standalone-only reviewed exception, not an approved generated pronunciation.
+Task-0025 prepares a v2 generated-only candidate under the same future public ID,
+layered over a separately installed `en-us:gold` baseline. LexHint supplies spelling
+inventory only; generated additions use pinned eSpeak-NG and the KokoroG2P converter.
+The full audit and deterministic review packet are candidate-bound. The packet remains
+unreviewed, and listening, licensing and publication approvals have not run. In v2,
+`unlived` is a separate standalone-only reviewed exception, not an approved generated
+pronunciation.
 
-The v2 sidecar is gzip JSONL and binds to the generated asset hash. KokoroG2P result metadata identifies the lookup layer and source, while the full per-entry sidecar record remains a dataset artifact rather than an application-facing lookup API. Ordinary lookup fails explicitly for an old combined v1 asset when used with the v2-aware consumer.
+The v2 sidecar is gzip JSONL and binds to the generated asset hash. KokoroG2P result
+metadata identifies the lookup layer and source, while the full per-entry sidecar record
+remains a dataset artifact rather than an application-facing lookup API. Ordinary lookup
+fails explicitly for an old combined v1 asset when used with the v2-aware consumer.
 
 The data build records KokoroG2P 0.9.17 wheel SHA-256
 `8f0352a3df400b32a83c63ffcc0e204fdb406195c785667f162907a26bc75189` and eSpeak-NG

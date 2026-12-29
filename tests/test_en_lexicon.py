@@ -23,6 +23,7 @@ class FakeSelected:
             lexicon_id="en-us:gold",
             metadata={"id": "en-us:gold"},
         )
+
     def metadata(self, name: str) -> dict[str, object]:
         if name == "gold-expanded":
             return {
@@ -35,7 +36,6 @@ class FakeSelected:
                 }
             }
         return {}
-
 
     def __contains__(self, word: object) -> bool:
         return word in self.values
@@ -67,10 +67,10 @@ def test_default_lexicon_uses_expanded_for_us_and_gold_for_british(monkeypatch) 
     monkeypatch.setattr(
         en_lexicon,
         "open_sources",
-        lambda language, sources, **kwargs: source_calls.append(
-            (language, tuple(source.name for source in sources))
-        )
-        or selected,
+        lambda language, sources, **kwargs: (
+            source_calls.append((language, tuple(source.name for source in sources)))
+            or selected
+        ),
     )
 
     us = Lexicon()
@@ -87,6 +87,7 @@ def test_default_lexicon_uses_expanded_for_us_and_gold_for_british(monkeypatch) 
     ]
     us.close()
     british.close()
+
 
 def test_missing_default_requires_explicit_install_without_downloading(
     tmp_path, monkeypatch

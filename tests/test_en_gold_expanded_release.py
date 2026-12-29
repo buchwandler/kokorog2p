@@ -70,6 +70,7 @@ def test_released_en_us_gold_expanded_uses_layered_v2_or_rejects_v1() -> None:
         baseline.close()
         expanded.close()
 
+
 @pytest.mark.integration
 @pytest.mark.skipif(
     not os.environ.get("KOKOROG2P_EN_US_GOLD_EXPANDED_SIDECAR_PATH"),

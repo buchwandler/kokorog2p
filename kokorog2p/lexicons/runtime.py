@@ -183,9 +183,8 @@ def _validate_gold_expanded_contract(
             or installed_baseline.get("id") != "en-us:gold"
             or baseline.get("entry_count") != baseline_metadata.get("entry_count")
             or baseline.get("logical_sha256") != baseline_metadata.get("logical_sha256")
-            or baseline.get("logical_sha256") != installed_baseline.get(
-                "logical_sha256"
-            )
+            or baseline.get("logical_sha256")
+            != installed_baseline.get("logical_sha256")
             or not isinstance(metadata.get("data_version"), str)
         ):
             raise ValueError(
@@ -273,6 +272,7 @@ def _acquire_resource(spec: LexiconSpec, store: DataStore) -> _SharedLexiconReso
             _RESOURCE_HITS += 1
         resource.leases += 1
         return resource
+
 
 def _file_sha256(path: Path) -> str:
     digest = hashlib.sha256()

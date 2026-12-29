@@ -135,6 +135,7 @@ class LexiconResolution:
     details: Mapping[str, object] | None = None
     blocked: bool = False
 
+
 def clear_lexicon_cache() -> None:
     """Compatibility wrapper for the shared G2Lex resource cache."""
     from kokorog2p.lexicons.runtime import clear_resource_cache
@@ -319,10 +320,14 @@ class Lexicon:
             for candidate in (word, key)
         ):
             return None
-        if self._baseline_lexicon is not None and any(
-            self._baseline_lexicon.lookup_hit(candidate) is not None
-            for candidate in (word, key)
-        ) and record.get("overrides_exact_baseline") is not True:
+        if (
+            self._baseline_lexicon is not None
+            and any(
+                self._baseline_lexicon.lookup_hit(candidate) is not None
+                for candidate in (word, key)
+            )
+            and record.get("overrides_exact_baseline") is not True
+        ):
             return None
         payload = self._reviewed_exception_payload or {}
         return LexiconHit(
@@ -343,9 +348,7 @@ class Lexicon:
             source_kind="reviewed-exception",
         )
 
-    def lookup_hit(
-        self, word: str, *, standalone: bool = True
-    ) -> LexiconHit | None:
+    def lookup_hit(self, word: str, *, standalone: bool = True) -> LexiconHit | None:
         """Return a reviewed exception or the first selected exact lexical hit."""
         exception = self._reviewed_exception_hit(word, standalone=standalone)
         return exception if exception is not None else self._selected_hit(word)
@@ -909,7 +912,6 @@ class Lexicon:
                     blocked=True,
                 )
 
-
         return LexiconResolution(None, None)
 
     def resolve(
@@ -971,7 +973,5 @@ class Lexicon:
         standalone: bool = True,
     ) -> tuple[str | None, int | None]:
         """Look up phonemes for a word using the configured source precedence."""
-        resolution = self.resolve(
-            word, tag, stress, ctx, standalone=standalone
-        )
+        resolution = self.resolve(word, tag, stress, ctx, standalone=standalone)
         return resolution.phonemes, resolution.rating

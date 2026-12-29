@@ -31,9 +31,19 @@ select `gold`. Use `lexicons="gold"` to explicitly select the legacy US asset,
 `lexicons="lexhint"` for the IPA source, and `lexicons=()` for fallback-only operation.
 `silver` is not an English runtime option.
 
-The latest public expanded release before layered replacement is `data-2026.12.24`. It is an immutable combined v1 artifact. This v2-aware consumer intentionally rejects that old payload instead of interpreting it as a generated-only layer. A future release will replace the same public ID with a v2 generated-only layer and the separate `en-us:gold` baseline; the manifest declares minimum KokoroG2P `0.9.20`. The v2 candidate is not yet published. Do not mix the v2 consumer with the historical v1 expanded asset or treat prior quality and licensing statuses as approvals for v2.
+The latest public expanded release before layered replacement is `data-2026.12.24`. It
+is an immutable combined v1 artifact. This v2-aware consumer intentionally rejects that
+old payload instead of interpreting it as a generated-only layer. A future release will
+replace the same public ID with a v2 generated-only layer and the separate `en-us:gold`
+baseline; the manifest declares minimum KokoroG2P `0.9.20`. The v2 candidate is not yet
+published. Do not mix the v2 consumer with the historical v1 expanded asset or treat
+prior quality and licensing statuses as approvals for v2.
 
-Runtime lookup remains offline. In v2, result metadata distinguishes exception, baseline exact, baseline morphology, generated-layer and fallback resolution. Full generation records remain in the manifest-bound provenance sidecar; selected-value lookup into that sidecar is not exposed by Lexphon. Missing or mismatched v2 layers fail explicitly. See the [layer contract and migration notes](en-us-gold-expanded-v2.md).
+Runtime lookup remains offline. In v2, result metadata distinguishes exception, baseline
+exact, baseline morphology, generated-layer and fallback resolution. Full generation
+records remain in the manifest-bound provenance sidecar; selected-value lookup into that
+sidecar is not exposed by Lexphon. Missing or mismatched v2 layers fail explicitly. See
+the [layer contract and migration notes](en-us-gold-expanded-v2.md).
 
 Released Lexphon catalog entries are the source of truth for these IDs. Install and
 verify the requested layers before integration or dictionary-backed release checks.

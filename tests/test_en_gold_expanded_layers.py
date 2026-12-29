@@ -186,7 +186,6 @@ def test_exact_baseline_and_explicit_sources_keep_precedence(monkeypatch: Any) -
         assert explicit.phonemes == "sˈi"
         assert explicit.source == "local-g2lex"
 
-
         explicit_special = lexicon.resolve("a")
         assert explicit_special.phonemes == "sˈi"
         assert explicit_special.source == "local-g2lex"
@@ -221,7 +220,6 @@ def test_explicit_named_source_precedes_generated_layer(monkeypatch: Any) -> Non
         lexicon.close()
 
 
-
 def test_g2p_records_standalone_exception_and_contextual_generated_source(
     monkeypatch: Any,
 ) -> None:
@@ -249,7 +247,6 @@ def test_g2p_records_standalone_exception_and_contextual_generated_source(
         assert contextual.get("pronunciation_source") == "generated-entry"
     finally:
         g2p.lexicon.close()
-
 
 
 @pytest.mark.integration
