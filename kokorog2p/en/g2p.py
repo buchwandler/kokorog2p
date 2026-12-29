@@ -7,7 +7,7 @@ from lexphon import DataStore, ProviderError
 from kokorog2p._optional import load_spacy_model
 from kokorog2p.base import G2PBase
 from kokorog2p.en.heteronyms import HeteronymDecision, resolve_english_heteronym
-from kokorog2p.en.lexicon import Lexicon, TokenContext
+from kokorog2p.en.lexicon import Lexicon, LexiconResolution, TokenContext
 from kokorog2p.en.normalizer import EnglishNormalizer
 from kokorog2p.en.phoneme_codec import MISAKI_V1, ipa_to_kokoro
 from kokorog2p.en.realization import finalize_english_phonemes, resolve_compound_stress
@@ -347,6 +347,30 @@ class EnglishG2P(G2PBase):
             # Add as a special case (single token)
             self._nlp.tokenizer.add_special_case(normalized, [{"ORTH": normalized}])  # type: ignore
 
+    def _resolve_lexicon(
+        self,
+        word: str,
+        tag: str | None,
+        stress: float | None,
+        ctx: TokenContext | None,
+        *,
+        standalone: bool,
+    ) -> LexiconResolution:
+        if isinstance(self.lexicon, Lexicon):
+            return self.lexicon.resolve(word, tag, stress, ctx, standalone=standalone)
+        phonemes, rating = self.lexicon(word, tag, stress, ctx)
+        return LexiconResolution(phonemes, rating)
+
+    @staticmethod
+    def _standalone_token_count(
+        tokens: Sequence[GToken | ProcessingToken],
+    ) -> int:
+        return sum(
+            1
+            for token in tokens
+            if any(character.isalnum() for character in token.text)
+        )
+
     def _lookup_subtokens(
         self,
         text: str,
@@ -366,7 +390,8 @@ class EnglishG2P(G2PBase):
             start: int, end: int
         ) -> tuple[list[EnglishSubtoken], list[int]] | None:
             word = "".join(item.text for item in subtokens[start:end])
-            phonemes, rating = self.lexicon(word, tag, None, ctx)
+            resolution = self._resolve_lexicon(word, tag, None, ctx, standalone=False)
+            phonemes, rating = resolution.phonemes, resolution.rating
             if phonemes is not None:
                 first = subtokens[start]
                 last = subtokens[end - 1]
@@ -430,7 +455,43 @@ class EnglishG2P(G2PBase):
                 ],
             )
 
-    def _record_lexicon_provenance(self, token: GToken, phonemes: str) -> None:
+    def _record_lexicon_provenance(
+        self,
+        token: GToken,
+        phonemes: str,
+        resolution: LexiconResolution | None = None,
+    ) -> None:
+        if resolution is not None and resolution.source is not None:
+            if (
+                resolution.source == "runtime-special-case"
+                or resolution.phonemes is None
+            ):
+                return
+            hit = resolution.hit
+            details = dict(resolution.details or {})
+            if hit is not None:
+                details.update(
+                    {
+                        "source_kind": hit.source_kind,
+                        "selector": hit.name,
+                        "lexicon_id": hit.lexicon_id,
+                        "source_path": hit.source_path,
+                        "sha256": hit.sha256,
+                        "logical_sha256": hit.logical_sha256,
+                        "phoneme_encoding": hit.phoneme_encoding,
+                    }
+                )
+            token.set("pronunciation_source", resolution.source)
+            token.set(
+                "pronunciation_provider",
+                hit.source_kind if hit is not None else "layered-asset",
+            )
+            lexicon_id = hit.lexicon_id if hit is not None else details.get("asset_id")
+            if lexicon_id is not None:
+                token.set("pronunciation_lexicon_id", lexicon_id)
+            token.set("pronunciation_source_details", details)
+            return
+
         hit = self.lexicon.lookup_hit(token.text)
         if hit is None:
             return
@@ -459,6 +520,38 @@ class EnglishG2P(G2PBase):
             },
         )
 
+    def _record_processing_lexicon_provenance(
+        self,
+        token: ProcessingToken,
+        resolution: LexiconResolution | None,
+    ) -> None:
+        if resolution is None or resolution.source is None:
+            return
+        if resolution.source == "runtime-special-case" or resolution.phonemes is None:
+            return
+        details = dict(resolution.details or {})
+        hit = resolution.hit
+        if hit is not None:
+            details.update(
+                {
+                    "source_kind": hit.source_kind,
+                    "selector": hit.name,
+                    "lexicon_id": hit.lexicon_id,
+                    "source_path": hit.source_path,
+                    "sha256": hit.sha256,
+                    "logical_sha256": hit.logical_sha256,
+                    "phoneme_encoding": hit.phoneme_encoding,
+                }
+            )
+        token.language_metadata["pronunciation_source"] = resolution.source
+        token.language_metadata["pronunciation_provider"] = (
+            hit.source_kind if hit is not None else "layered-asset"
+        )
+        lexicon_id = hit.lexicon_id if hit is not None else details.get("asset_id")
+        if lexicon_id is not None:
+            token.language_metadata["pronunciation_lexicon_id"] = lexicon_id
+        token.language_metadata["pronunciation_source_details"] = details
+
     def __call__(self, text: str) -> list[GToken]:
         """Convert text to a list of tokens with phonemes.
 
@@ -479,6 +572,7 @@ class EnglishG2P(G2PBase):
 
         # Process tokens in reverse order for context
         ctx = TokenContext()
+        standalone = self._standalone_token_count(tokens) == 1
         for i in range(len(tokens) - 1, -1, -1):
             token = tokens[i]
 
@@ -499,13 +593,19 @@ class EnglishG2P(G2PBase):
                 sentence_context=text,
             )
             context_decision: HeteronymDecision | None = None
+            lexicon_resolution: LexiconResolution | None = None
             if contextual is None:
-                ps, rating = self.lexicon(token.text, token.tag, None, ctx)
+                lexicon_resolution = self._resolve_lexicon(
+                    token.text, token.tag, None, ctx, standalone=standalone
+                )
+                ps, rating = lexicon_resolution.phonemes, lexicon_resolution.rating
             else:
                 ps, context_decision = contextual
                 rating = 4
             subtokens: tuple[EnglishSubtoken, ...] = ()
-            if ps is None:
+            if ps is None and not (
+                lexicon_resolution is not None and lexicon_resolution.blocked
+            ):
                 ps, rating, subtokens = self._lookup_subtokens(
                     token.text, token.tag, ctx
                 )
@@ -517,7 +617,9 @@ class EnglishG2P(G2PBase):
                 token.set("rating", rating)
                 token.set("frontend_profile", self.frontend_profile.id)
                 if context_decision is None:
-                    self._record_lexicon_provenance(token, token.phonemes)
+                    self._record_lexicon_provenance(
+                        token, token.phonemes, lexicon_resolution
+                    )
                 if context_decision is not None:
                     token.set("pronunciation_source", "contextual-heteronym")
                     token.set("heteronym_resolution", context_decision.as_dict())
@@ -589,6 +691,7 @@ class EnglishG2P(G2PBase):
 
         # Process tokens for phonemization (reuse existing logic)
         ctx = TokenContext()
+        standalone = self._standalone_token_count(processing_tokens) == 1
         for i in range(len(processing_tokens) - 1, -1, -1):
             token = processing_tokens[i]
 
@@ -626,13 +729,19 @@ class EnglishG2P(G2PBase):
                 sentence_context=normalized_text,
             )
             context_decision: HeteronymDecision | None = None
+            lexicon_resolution: LexiconResolution | None = None
             if contextual is None:
-                ps, rating = self.lexicon(token.text, token.pos_tag, None, ctx)
+                lexicon_resolution = self._resolve_lexicon(
+                    token.text, token.pos_tag, None, ctx, standalone=standalone
+                )
+                ps, rating = lexicon_resolution.phonemes, lexicon_resolution.rating
             else:
                 ps, context_decision = contextual
                 rating = 4
             subtokens: tuple[EnglishSubtoken, ...] = ()
-            if ps is None:
+            if ps is None and not (
+                lexicon_resolution is not None and lexicon_resolution.blocked
+            ):
                 ps, rating, subtokens = self._lookup_subtokens(
                     token.text, token.pos_tag, ctx
                 )
@@ -651,6 +760,10 @@ class EnglishG2P(G2PBase):
                     )
                     token.language_metadata["heteronym_resolution"] = (
                         context_decision.as_dict()
+                    )
+                elif lexicon_resolution is not None:
+                    self._record_processing_lexicon_provenance(
+                        token, lexicon_resolution
                     )
                 if subtokens:
                     token.language_metadata["subtokens"] = [
