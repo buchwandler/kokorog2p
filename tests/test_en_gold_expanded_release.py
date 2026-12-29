@@ -30,41 +30,52 @@ def _sha256(path: Path) -> str:
     not os.environ.get("KOKOROG2P_EXTERNAL_LEXPHON_DATA"),
     reason="released Lexphon data is not provisioned",
 )
-def test_released_en_us_gold_expanded_preserves_gold_and_decodes_once() -> None:
+def test_released_en_us_gold_expanded_uses_layered_v2_or_rejects_v1() -> None:
     store = DataStore()
     installed = {item["id"]: item for item in store.installed()}
     baseline_info = installed["en-us:gold"]
-    expanded_info = installed["en-us:gold-expanded"]
     assert baseline_info["phoneme_encoding"] == "kokoro-v1"
-    assert expanded_info["phoneme_encoding"] == "kokoro-v1"
 
     baseline = g2lex.open(store.path("en-us:gold"))
     expanded = g2lex.open(store.path("en-us:gold-expanded"))
     try:
-        assert len(baseline) > 0
-        assert len(expanded) > len(baseline)
-        assert all(expanded.get(key) == value for key, value in baseline.items())
-        assert expanded.get("unlived") == "ʌnlˈɪvd"
+        contract = expanded.metadata.get("transform", {}).get("layer_contract", {})
+        if contract.get("contract_version") != 2:
+            with pytest.raises(
+                ValueError, match="requires layered asset contract version 2"
+            ):
+                Lexicon(lexicons=("gold-expanded",), store=store)
+            return
+
+        assert contract["asset_role"] == "generated-only"
+        assert contract["baseline"]["asset_id"] == "en-us:gold"
+        assert contract["generated"]["entry_count"] == len(expanded)
+        assert expanded.get("walked") is None
 
         lexicon = Lexicon(lexicons=("gold-expanded",), store=store)
         try:
-            hit = lexicon.lookup_hit("unlived")
-            assert hit is not None
-            assert hit.phoneme_encoding == "kokoro-v1"
-            assert lexicon.pronunciation_from_hit(hit) == "ʌnlˈɪvd"
+            walked = lexicon.resolve("walked")
+            assert walked.phonemes == baseline.get("walked")
+            assert walked.source == "baseline-exact"
+
+            standalone = lexicon.resolve("unlived")
+            assert standalone.phonemes == "ʌnlˈɪvd"
+            assert standalone.source == "reviewed-exception"
+
+            contextual = lexicon.resolve("unlived", standalone=False)
+            assert contextual.source == "baseline-derivation"
         finally:
             lexicon.close()
     finally:
         baseline.close()
         expanded.close()
 
-
 @pytest.mark.integration
 @pytest.mark.skipif(
     not os.environ.get("KOKOROG2P_EN_US_GOLD_EXPANDED_SIDECAR_PATH"),
     reason="released pronunciation provenance sidecar is not provisioned",
 )
-def test_released_en_us_gold_expanded_sidecar_marks_unlived_generated() -> None:
+def test_historical_v1_sidecar_marks_unlived_generated() -> None:
     path = Path(os.environ["KOKOROG2P_EN_US_GOLD_EXPANDED_SIDECAR_PATH"])
     assert _sha256(path) == _SIDECAR_SHA256
 

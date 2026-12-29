@@ -31,17 +31,9 @@ select `gold`. Use `lexicons="gold"` to explicitly select the legacy US asset,
 `lexicons="lexhint"` for the IPA source, and `lexicons=()` for fallback-only operation.
 `silver` is not an English runtime option.
 
-The US expanded asset is data version `2026.12.20`. Its release catalog reports
-`quality_review_passed`; individual entries can still be generated and marked
-unreviewed. Its Wiktionary-derived compilation is identified as CC BY-SA 4.0, with
-retained KokoroG2P Apache-2.0 source attributed separately. Consult the release's
-`ATTRIBUTION.md` and `NOTICE-en-us-gold-expanded.md`.
+The latest public expanded release before layered replacement is `data-2026.12.24`. It is an immutable combined v1 artifact. This v2-aware consumer intentionally rejects that old payload instead of interpreting it as a generated-only layer. A future release will replace the same public ID with a v2 generated-only layer and the separate `en-us:gold` baseline; the manifest declares minimum KokoroG2P `0.9.20`. The v2 candidate is not yet published. Do not mix the v2 consumer with the historical v1 expanded asset or treat prior quality and licensing statuses as approvals for v2.
 
-Runtime lookup is offline. KokoroG2P does not fetch catalogs, download assets, invoke
-the Lexphon CLI, or rebuild source dictionaries during construction or lookup. Missing
-data produces install and verification commands. The release provenance sidecar is not
-supported by the installed G2Lex 0.1.10 and Lexphon 0.2.5 runtime APIs, so
-selected-value provenance lookup is not currently exposed.
+Runtime lookup remains offline. In v2, result metadata distinguishes exception, baseline exact, baseline morphology, generated-layer and fallback resolution. Full generation records remain in the manifest-bound provenance sidecar; selected-value lookup into that sidecar is not exposed by Lexphon. Missing or mismatched v2 layers fail explicitly. See the [layer contract and migration notes](en-us-gold-expanded-v2.md).
 
 Released Lexphon catalog entries are the source of truth for these IDs. Install and
 verify the requested layers before integration or dictionary-backed release checks.

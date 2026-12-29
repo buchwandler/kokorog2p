@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import hashlib
+import importlib.metadata
+import json
 import os
 import re
 import weakref
@@ -68,10 +70,142 @@ def _missing_asset_error(spec: LexiconSpec) -> str:
     )
 
 
-def _named_metadata(spec: LexiconSpec) -> Mapping[str, object]:
+def _version_parts(value: str, *, label: str) -> tuple[int, int, int]:
+    match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(?:[.+-].*)?", value.strip())
+    if match is None:
+        raise ValueError(f"invalid {label} version: {value!r}")
+    return int(match[1]), int(match[2]), int(match[3])
+
+
+def _validate_gold_expanded_contract(
+    spec: LexiconSpec, store: DataStore, handle: Any
+) -> Mapping[str, object]:
+    metadata = getattr(handle, "metadata", None)
+    if not isinstance(metadata, Mapping) or metadata.get("id") != spec.id:
+        raise ValueError("gold-expanded asset has invalid manifest metadata")
+    transform = metadata.get("transform")
+    contract = (
+        transform.get("layer_contract") if isinstance(transform, Mapping) else None
+    )
+    if (
+        metadata.get("contract_version") != 2
+        or not isinstance(contract, Mapping)
+        or contract.get("contract_version") != 2
+        or contract.get("schema_version") != 1
+        or contract.get("asset_role") != "generated-only"
+        or contract.get("phoneme_encoding") != spec.phoneme_encoding
+    ):
+        raise ValueError(
+            "en-us:gold-expanded requires layered asset contract version 2"
+        )
+
+    minimum_version = contract.get("minimum_consumer_version")
+    if not isinstance(minimum_version, str):
+        raise TypeError("gold-expanded layer contract has no minimum consumer version")
+    consumer_version = importlib.metadata.version("kokorog2p")
+    if _version_parts(consumer_version, label="consumer") < _version_parts(
+        minimum_version, label="minimum consumer"
+    ):
+        raise ValueError(
+            f"en-us:gold-expanded requires KokoroG2P >= {minimum_version}; "
+            f"running {consumer_version}"
+        )
+
+    generated = contract.get("generated")
+    baseline = contract.get("baseline")
+    if not isinstance(generated, Mapping) or not isinstance(baseline, Mapping):
+        raise TypeError(
+            "gold-expanded layer contract lacks generated or baseline identity"
+        )
+    if (
+        generated.get("asset_id") != spec.id
+        or generated.get("entry_count") != metadata.get("entry_count")
+        or generated.get("logical_sha256") != metadata.get("logical_sha256")
+        or baseline.get("asset_id") != "en-us:gold"
+    ):
+        raise ValueError("gold-expanded layer metadata does not match its asset")
+
+    exception_payload = contract.get("reviewed_exception_payload")
+    if not isinstance(exception_payload, Mapping):
+        raise TypeError("gold-expanded reviewed exception payload is missing")
+    exception_body = {
+        "schema_version": exception_payload.get("schema_version"),
+        "records": exception_payload.get("records"),
+    }
+    expected_exception_hash = hashlib.sha256(
+        json.dumps(
+            exception_body, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+        ).encode("utf-8")
+    ).hexdigest()
+    records = exception_payload.get("records")
+    if (
+        exception_payload.get("schema_version") != 1
+        or exception_payload.get("sha256") != expected_exception_hash
+        or not isinstance(records, list)
+        or len(records) != 1
+        or not isinstance(records[0], Mapping)
+    ):
+        raise ValueError("gold-expanded reviewed exception payload is invalid")
+    exception = records[0]
+    if (
+        exception.get("id") != "unlived-standalone-v1"
+        or exception.get("spelling") != "unlived"
+        or exception.get("normalized_key") != "unlived"
+        or exception.get("phoneme_encoding") != "kokoro-v1"
+        or exception.get("kokoro_v1") != "ʌnlˈɪvd"
+        or exception.get("scope") != "standalone"
+        or exception.get("selectors") != []
+        or exception.get("review_status") != "reviewed_for_standalone_scope_only"
+        or exception.get("overrides_exact_baseline") is not False
+    ):
+        raise ValueError(
+            "gold-expanded reviewed exception is outside its approved scope"
+        )
+
+    if baseline.get("asset_id") != "en-us:gold":
+        raise ValueError("gold-expanded layer references an unsupported baseline asset")
+    try:
+        baseline_path = store.path("en-us:gold")
+    except LexiconNotInstalledError as exc:
+        raise ValueError(
+            "en-us:gold-expanded requires the matching en-us:gold baseline asset"
+        ) from exc
+    baseline_handle = g2lex.open(baseline_path)
+    try:
+        baseline_metadata = baseline_handle.metadata
+        store_metadata = getattr(store, "metadata", None)
+        installed_baseline = (
+            store_metadata("en-us:gold") if callable(store_metadata) else None
+        )
+        if (
+            not isinstance(baseline_metadata, Mapping)
+            or not isinstance(installed_baseline, Mapping)
+            or installed_baseline.get("id") != "en-us:gold"
+            or baseline.get("entry_count") != baseline_metadata.get("entry_count")
+            or baseline.get("logical_sha256") != baseline_metadata.get("logical_sha256")
+            or baseline.get("logical_sha256") != installed_baseline.get(
+                "logical_sha256"
+            )
+            or not isinstance(metadata.get("data_version"), str)
+        ):
+            raise ValueError(
+                "installed en-us:gold does not match the expanded layer contract"
+            )
+    finally:
+        baseline_handle.close()
+
+    return MappingProxyType(dict(contract))
+
+
+def _named_metadata(
+    spec: LexiconSpec, asset_metadata: Mapping[str, object] | None = None
+) -> Mapping[str, object]:
+    metadata = dict(spec.metadata)
+    if asset_metadata is not None:
+        metadata["asset_metadata"] = dict(asset_metadata)
     return MappingProxyType(
         {
-            **dict(spec.metadata),
+            **metadata,
             "id": spec.id,
             "language": spec.language,
             "name": spec.name,
@@ -90,25 +224,55 @@ def _acquire_resource(spec: LexiconSpec, store: DataStore) -> _SharedLexiconReso
     if spec.backend != "lexphon":
         raise ValueError(f"lexicon {spec.id!r} is not externally Lexphon-backed")
 
-    key = ("lexphon", _store_key(store), spec.id)
+    try:
+        path = store.path(spec.id)
+    except LexiconNotInstalledError as exc:
+        raise LexiconNotInstalledError(_missing_asset_error(spec)) from exc
+    content_sha256 = _file_sha256(path)
+    store_metadata = getattr(store, "metadata", None)
+    installed = store_metadata(spec.id) if callable(store_metadata) else {}
+    if isinstance(installed, Mapping) and installed.get("asset_sha256") is not None:
+        expected = _normalize_sha256(
+            str(installed["asset_sha256"]), label="installed asset sha256"
+        )
+        if expected != content_sha256:
+            raise ValueError(f"installed lexicon asset hash mismatch for {spec.id}")
+
+    key_parts = ("lexphon", _store_key(store), spec.id, str(path), content_sha256)
+    if spec.name == "gold-expanded":
+        try:
+            baseline_path = store.path("en-us:gold")
+            baseline_identity = (str(baseline_path), _file_sha256(baseline_path))
+        except LexiconNotInstalledError:
+            baseline_identity = ("missing-baseline", "")
+        key_parts = (*key_parts, *baseline_identity)
+    key = tuple(key_parts)
+
     with _RESOURCE_LOCK:
         resource = _RESOURCE_CACHE.get(key)
         if resource is None:
             _RESOURCE_MISSES += 1
-            try:
-                path = store.path(spec.id)
-            except LexiconNotInstalledError as exc:
-                raise LexiconNotInstalledError(_missing_asset_error(spec)) from exc
             handle = g2lex.open(path)
-            resource = _SharedLexiconResource(
-                key, handle, handle, _named_metadata(spec)
-            )
+            try:
+                asset_metadata = getattr(handle, "metadata", None)
+                if not isinstance(asset_metadata, Mapping):
+                    raise TypeError(
+                        f"named G2Lex asset has no manifest metadata: {spec.id}"
+                    )
+                if spec.name == "gold-expanded":
+                    _validate_gold_expanded_contract(spec, store, handle)
+                metadata = _named_metadata(spec, asset_metadata)
+                resource = _SharedLexiconResource(key, handle, handle, metadata)
+            except Exception:
+                close = getattr(handle, "close", None)
+                if close is not None:
+                    close()
+                raise
             _RESOURCE_CACHE[key] = resource
         else:
             _RESOURCE_HITS += 1
         resource.leases += 1
         return resource
-
 
 def _file_sha256(path: Path) -> str:
     digest = hashlib.sha256()
@@ -485,6 +649,14 @@ class SelectedLexicons:
         for info in self._layer_info:
             if info.name == name:
                 return self._layers[info.key]
+        return None
+
+    def metadata(self, name: str) -> Mapping[str, object] | None:
+        """Return source metadata by layer key, display name, or lexicon ID."""
+        self._ensure_open()
+        for info in self._layer_info:
+            if name in {info.key, info.name, info.lexicon_id}:
+                return info.metadata
         return None
 
     def __contains__(self, word: object) -> bool:

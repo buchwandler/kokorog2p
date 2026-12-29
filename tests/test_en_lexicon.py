@@ -23,6 +23,19 @@ class FakeSelected:
             lexicon_id="en-us:gold",
             metadata={"id": "en-us:gold"},
         )
+    def metadata(self, name: str) -> dict[str, object]:
+        if name == "gold-expanded":
+            return {
+                "asset_metadata": {
+                    "transform": {
+                        "layer_contract": {
+                            "reviewed_exception_payload": {"records": []}
+                        }
+                    }
+                }
+            }
+        return {}
+
 
     def __contains__(self, word: object) -> bool:
         return word in self.values
@@ -45,20 +58,35 @@ def test_lookup_uses_one_external_gold_layer(monkeypatch) -> None:
 def test_default_lexicon_uses_expanded_for_us_and_gold_for_british(monkeypatch) -> None:
     selected = FakeSelected({})
     calls = []
+    source_calls = []
     monkeypatch.setattr(
         en_lexicon,
         "open_selected",
         lambda language, names, **kwargs: calls.append((language, names)) or selected,
+    )
+    monkeypatch.setattr(
+        en_lexicon,
+        "open_sources",
+        lambda language, sources, **kwargs: source_calls.append(
+            (language, tuple(source.name for source in sources))
+        )
+        or selected,
     )
 
     us = Lexicon()
     british = Lexicon(british=True)
     assert us.lexicons == ("gold-expanded",)
     assert british.lexicons == ("gold",)
-    assert calls == [("en-us", ("gold-expanded",)), ("en-gb", ("gold",))]
+    assert calls == [
+        ("en-us", ("gold-expanded",)),
+        ("en-us", ("gold",)),
+        ("en-gb", ("gold",)),
+    ]
+    assert source_calls == [
+        ("en-us", ("gold", "gold-expanded")),
+    ]
     us.close()
     british.close()
-
 
 def test_missing_default_requires_explicit_install_without_downloading(
     tmp_path, monkeypatch

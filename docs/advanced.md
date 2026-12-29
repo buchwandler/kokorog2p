@@ -70,10 +70,7 @@ lexphon data install en-us:gold-expanded en-gb:gold fr-fr:gold
 lexphon data verify en-us:gold-expanded en-gb:gold fr-fr:gold
 ```
 
-The US expanded asset is data version `2026.12.20`. The legacy `en-us:gold` asset
-remains available by explicit selection. Use `lexicons=()` for fallback-only operation.
-KokoroG2P remains offline at construction and lookup and does not invoke the Lexphon CLI
-or download missing data.
+The latest public expanded release, `data-2026.12.24`, is immutable combined v1 data. The v2-aware consumer rejects it rather than treating it as a generated-only layer; the future v2 release is not published yet. Explicit `lexicons="gold"` remains baseline-only. Use `lexicons=()` for fallback-only operation. KokoroG2P remains offline at construction and lookup and does not invoke the Lexphon CLI or download missing data.
 
 ```python
 from kokorog2p import get_g2p

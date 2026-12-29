@@ -11,8 +11,7 @@ g2p = EnglishG2P(language="en-us", use_spacy=False)
 print(g2p.phonemize("Hello world"))
 ```
 
-US English defaults to `en-us:gold-expanded` from data version `2026.12.20`. Install the
-selected assets before construction:
+US English defaults to `en-us:gold-expanded`. The latest public expanded release, `data-2026.12.24`, is an immutable combined v1 asset. This v2-aware consumer rejects it; the layered generated-only replacement is not yet published. Use a consumer compatible with the installed data until a future v2 release has passed its separate review gates. Once published, install the selected assets before construction:
 
 ```bash
 lexphon data install en-us:gold-expanded en-us:gold en-us:lexhint en-gb:gold en-gb:lexhint
@@ -28,11 +27,4 @@ preserves supplied text and token offsets; semantic preparation belongs to the c
 
 ## Lexicon controls
 
-US English defaults to `gold-expanded`, keeps `gold` available for explicit legacy
-selection, and exposes an explicitly selected `lexhint` source. Gold values use the
-`kokoro-v1` encoding; LexHint values use IPA and pass through the same English
-realization profile after decoding. Use `lexicons=()` for fallback-only operation. There
-is no English silver tier or runtime API for loading packaged dictionaries. The expanded
-provenance sidecar is not supported by the current G2Lex/Lexphon runtime APIs, so
-selected-value provenance lookup is not available yet. `use_spacy` and explicit local
-model settings control optional POS-aware tokenization.
+US English defaults to `gold-expanded`, keeps `gold` available for explicit baseline-only selection, and exposes an explicitly selected `lexhint` source. Gold values use `kokoro-v1`; LexHint values use IPA and pass through the English realization profile after decoding. The future v2 expanded asset is generated-only and layers over the separately installed gold lexicon and its morphology resolver. Lookup metadata distinguishes reviewed exception, baseline exact, baseline morphology, generated-layer and fallback sources. The manifest-bound provenance sidecar carries full generation records; selected-value lookup into it is not exposed by Lexphon. `use_spacy` and explicit local model settings control optional POS-aware tokenization.

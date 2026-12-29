@@ -7,6 +7,7 @@ import re
 import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from types import MappingProxyType
 from typing import Any, Final
 
 from lexphon import DataStore
@@ -125,6 +126,15 @@ class TokenContext:
 LexiconValue = str | Mapping[str, str | None] | tuple[str, ...]
 
 
+@dataclass(frozen=True, slots=True)
+class LexiconResolution:
+    phonemes: str | None
+    rating: int | None
+    source: str | None = None
+    hit: LexiconHit | None = None
+    details: Mapping[str, object] | None = None
+    blocked: bool = False
+
 def clear_lexicon_cache() -> None:
     """Compatibility wrapper for the shared G2Lex resource cache."""
     from kokorog2p.lexicons.runtime import clear_resource_cache
@@ -178,6 +188,7 @@ class Lexicon:
         store: DataStore | None = None,
         lexicons: Sequence[str] | None = None,
         g2lex_files: Sequence[FileLexiconSource] | None = None,
+        _enable_layered_expansion: bool = True,
     ) -> None:
         """Initialize the lexicon."""
         self.british = british
@@ -192,11 +203,97 @@ class Lexicon:
         files = tuple(g2lex_files or ())
         self.lexicons = names
         self.g2lex_files = files
-        if files:
-            sources = (*files, *(NamedLexiconSource(name) for name in names))
+        self._selected = None
+        self._early_lexicon: Lexicon | None = None
+        self._baseline_lexicon: Lexicon | None = None
+        self._generated_lexicon: Lexicon | None = None
+        self._layered_expansion = (
+            _enable_layered_expansion and not british and "gold-expanded" in names
+        )
+        self._layer_contract: Mapping[str, object] | None = None
+        self._reviewed_exception_payload: Mapping[str, object] | None = None
+        self._reviewed_exceptions: dict[str, Mapping[str, object]] = {}
+        if not self._layered_expansion:
+            if files:
+                sources = (*files, *(NamedLexiconSource(name) for name in names))
+                self._selected = open_sources(language, sources, store=store)
+            else:
+                self._selected = open_selected(language, names, store=store)
+            return
+
+        early_names = tuple(
+            name for name in names if name not in ("gold", "gold-expanded")
+        )
+        try:
+            self._generated_lexicon = Lexicon(
+                british=british,
+                skip_is_known=skip_is_known,
+                store=store,
+                lexicons=("gold-expanded",),
+                _enable_layered_expansion=False,
+            )
+            generated_metadata = self._generated_lexicon._selected.metadata(
+                "gold-expanded"
+            )
+            asset_metadata = (
+                generated_metadata.get("asset_metadata")
+                if isinstance(generated_metadata, Mapping)
+                else None
+            )
+            transform_metadata = (
+                asset_metadata.get("transform")
+                if isinstance(asset_metadata, Mapping)
+                else None
+            )
+            layer_contract = (
+                transform_metadata.get("layer_contract")
+                if isinstance(transform_metadata, Mapping)
+                else None
+            )
+            if not isinstance(layer_contract, Mapping):
+                raise TypeError("gold-expanded layer contract is missing")
+            self._layer_contract = layer_contract
+            exception_payload = layer_contract.get("reviewed_exception_payload")
+            if not isinstance(exception_payload, Mapping):
+                raise TypeError("gold-expanded reviewed exception payload is missing")
+            self._reviewed_exception_payload = exception_payload
+            records = exception_payload.get("records")
+            if not isinstance(records, list):
+                raise TypeError("gold-expanded reviewed exception records are invalid")
+            self._reviewed_exceptions = {
+                str(record["normalized_key"]): MappingProxyType(dict(record))
+                for record in records
+                if (
+                    isinstance(record, Mapping)
+                    and isinstance(record.get("normalized_key"), str)
+                )
+            }
+            self._baseline_lexicon = Lexicon(
+                british=british,
+                skip_is_known=skip_is_known,
+                store=store,
+                lexicons=("gold",),
+                _enable_layered_expansion=False,
+            )
+            if files or early_names:
+                self._early_lexicon = Lexicon(
+                    british=british,
+                    skip_is_known=skip_is_known,
+                    store=store,
+                    lexicons=early_names,
+                    g2lex_files=files,
+                    _enable_layered_expansion=False,
+                )
+            sources = (
+                *files,
+                *(NamedLexiconSource(name) for name in early_names),
+                NamedLexiconSource("gold"),
+                NamedLexiconSource("gold-expanded"),
+            )
             self._selected = open_sources(language, sources, store=store)
-        else:
-            self._selected = open_selected(language, names, store=store)
+        except Exception:
+            self.close()
+            raise
 
     def _selected_hit(self, word: str) -> LexiconHit | None:
         return self._selected.get_hit(word)
@@ -206,11 +303,52 @@ class Lexicon:
         return self._selected_hit(word) is not None
 
     def _get_hit(self, word: str) -> LexiconHit | None:
-        return self._selected_hit(word)
+        return self.lookup_hit(word)
 
-    def lookup_hit(self, word: str) -> LexiconHit | None:
-        """Return only an exact selected lexical-layer hit."""
-        return self._selected_hit(word)
+    def _reviewed_exception_hit(
+        self, word: str, *, standalone: bool = True
+    ) -> LexiconHit | None:
+        if not getattr(self, "_layered_expansion", False) or not standalone:
+            return None
+        key = unicodedata.normalize("NFKC", word).casefold()
+        record = self._reviewed_exceptions.get(key)
+        if record is None:
+            return None
+        if self._early_lexicon is not None and any(
+            self._early_lexicon.lookup_hit(candidate) is not None
+            for candidate in (word, key)
+        ):
+            return None
+        if self._baseline_lexicon is not None and any(
+            self._baseline_lexicon.lookup_hit(candidate) is not None
+            for candidate in (word, key)
+        ) and record.get("overrides_exact_baseline") is not True:
+            return None
+        payload = self._reviewed_exception_payload or {}
+        return LexiconHit(
+            value=str(record["kokoro_v1"]),
+            name="reviewed-exception",
+            rating=4,
+            kind="pronunciation",
+            phoneme_encoding="kokoro-v1",
+            lexicon_id="en-us:gold-expanded:reviewed-exceptions",
+            metadata=MappingProxyType(
+                {
+                    "source_kind": "reviewed-exception",
+                    "asset_id": "en-us:gold-expanded",
+                    "exception": record,
+                    "exception_payload_sha256": payload.get("sha256"),
+                }
+            ),
+            source_kind="reviewed-exception",
+        )
+
+    def lookup_hit(
+        self, word: str, *, standalone: bool = True
+    ) -> LexiconHit | None:
+        """Return a reviewed exception or the first selected exact lexical hit."""
+        exception = self._reviewed_exception_hit(word, standalone=standalone)
+        return exception if exception is not None else self._selected_hit(word)
 
     def _decoded_hit(
         self, hit: LexiconHit, tag: str | None = None
@@ -338,7 +476,14 @@ class Lexicon:
         return apply_stress(ps, stress), rating
 
     def close(self) -> None:
-        self._selected.close()
+        for resource in (
+            self._selected,
+            self._early_lexicon,
+            self._baseline_lexicon,
+            self._generated_lexicon,
+        ):
+            if resource is not None:
+                resource.close()
 
     def get_special_case(
         self,
@@ -636,42 +781,197 @@ class Lexicon:
                 result = result.replace(greek, english)
         return result
 
+    def _baseline_source_details(self) -> Mapping[str, object]:
+        if self._baseline_lexicon is None:
+            return MappingProxyType({"asset_id": "en-us:gold"})
+        source = self._baseline_lexicon._selected.metadata("gold")
+        asset_metadata = (
+            source.get("asset_metadata") if isinstance(source, Mapping) else None
+        )
+        asset_metadata = asset_metadata if isinstance(asset_metadata, Mapping) else {}
+        return MappingProxyType(
+            {
+                "asset_id": "en-us:gold",
+                "data_version": asset_metadata.get("data_version"),
+                "logical_sha256": asset_metadata.get("logical_sha256"),
+            }
+        )
+
+    def _resolve_layered(
+        self,
+        word: str,
+        tag: str | None,
+        stress: float | None,
+        ctx: TokenContext | None,
+        *,
+        standalone: bool,
+    ) -> LexiconResolution:
+        if self._early_lexicon is not None:
+            early_hit = self._early_lexicon.lookup_hit(word)
+            if early_hit is not None:
+                decoded = self._early_lexicon._decoded_hit(early_hit, tag)
+                if decoded is not None:
+                    source = (
+                        "local-g2lex"
+                        if early_hit.source_kind == "file"
+                        else "named-lexicon"
+                    )
+                    return LexiconResolution(
+                        apply_stress(decoded.pronunciation, stress),
+                        early_hit.rating,
+                        source,
+                        early_hit,
+                    )
+                return LexiconResolution(
+                    None,
+                    None,
+                    "selected-source-block",
+                    early_hit,
+                    blocked=True,
+                )
+            early_special, early_special_rating = self._early_lexicon.get_special_case(
+                word, tag, stress, ctx
+            )
+            if early_special is not None:
+                return LexiconResolution(
+                    apply_stress(early_special, stress),
+                    early_special_rating,
+                    "runtime-special-case",
+                )
+            early_ps, early_rating = self._early_lexicon.get_word(
+                word, tag, stress, ctx
+            )
+            if early_ps is not None:
+                return LexiconResolution(
+                    early_ps,
+                    early_rating,
+                    "selected-source-derivation",
+                )
+
+        exception_hit = self._reviewed_exception_hit(word, standalone=standalone)
+        if exception_hit is not None:
+            decoded = self._decoded_hit(exception_hit, tag)
+            if decoded is None:
+                raise ValueError("reviewed exception pronunciation is invalid")
+            return LexiconResolution(
+                apply_stress(decoded.pronunciation, stress),
+                exception_hit.rating,
+                "reviewed-exception",
+                exception_hit,
+                exception_hit.metadata,
+            )
+
+        special_ps, special_rating = self.get_special_case(word, tag, stress, ctx)
+        if special_ps is not None:
+            return LexiconResolution(
+                apply_stress(special_ps, stress),
+                special_rating,
+                source="runtime-special-case",
+                hit=self._selected_hit(word),
+            )
+
+        if self._baseline_lexicon is not None:
+            baseline_hit = self._baseline_lexicon.lookup_hit(word)
+            baseline_ps, baseline_rating = self._baseline_lexicon.get_word(
+                word, tag, stress, ctx
+            )
+            if baseline_ps is not None:
+                return LexiconResolution(
+                    baseline_ps,
+                    baseline_rating,
+                    (
+                        "baseline-exact"
+                        if baseline_hit is not None
+                        else "baseline-derivation"
+                    ),
+                    baseline_hit,
+                    self._baseline_source_details(),
+                )
+
+        if self._generated_lexicon is not None:
+            generated_hit = self._generated_lexicon.lookup_hit(word)
+            generated_ps, generated_rating = self._generated_lexicon.lookup(
+                word, tag, stress, ctx
+            )
+            if generated_ps is not None:
+                return LexiconResolution(
+                    generated_ps,
+                    generated_rating,
+                    "generated-entry",
+                    generated_hit,
+                )
+            if generated_hit is not None:
+                return LexiconResolution(
+                    None,
+                    None,
+                    "generated-entry",
+                    generated_hit,
+                    blocked=True,
+                )
+
+
+        return LexiconResolution(None, None)
+
+    def resolve(
+        self,
+        word: str,
+        tag: str | None = None,
+        stress: float | None = None,
+        ctx: TokenContext | None = None,
+        *,
+        standalone: bool = True,
+    ) -> LexiconResolution:
+        """Resolve a word and retain the layer that supplied its pronunciation."""
+        word = word.replace(chr(8216), "'").replace(chr(8217), "'")
+        word = unicodedata.normalize("NFKC", word)
+        word = "".join(self.numeric_if_needed(c) for c in word)
+        word = self.normalize_greek(word)
+        if stress is None and word != word.lower():
+            stress = self.cap_stresses[int(word == word.upper())]
+
+        if self._layered_expansion:
+            result = self._resolve_layered(
+                word, tag, stress, ctx, standalone=standalone
+            )
+        else:
+            special_ps, special_rating = self.get_special_case(word, tag, stress, ctx)
+            if special_ps is not None:
+                ps = apply_stress(special_ps, stress)
+                rating = special_rating
+            else:
+                ps, rating = self.get_word(word, tag, stress, ctx)
+            hit = self._selected_hit(word)
+            source = None
+            if hit is not None:
+                source = "local-g2lex" if hit.source_kind == "file" else "named-lexicon"
+            result = LexiconResolution(
+                ps, rating, source, hit, blocked=ps is None and hit is not None
+            )
+
+        if result.phonemes is None or not all(
+            ord(char) in LEXICON_ORDS for char in word
+        ):
+            return LexiconResolution(
+                None,
+                result.rating,
+                result.source,
+                result.hit,
+                result.details,
+                result.blocked,
+            )
+        return result
+
     def __call__(
         self,
         word: str,
         tag: str | None = None,
         stress: float | None = None,
         ctx: TokenContext | None = None,
+        *,
+        standalone: bool = True,
     ) -> tuple[str | None, int | None]:
-        """Look up phonemes for a word.
-
-        Args:
-            word: Word to look up.
-            tag: POS tag.
-            stress: Stress level.
-            ctx: Token context.
-
-        Returns:
-            Tuple of (phonemes, rating) or (None, None) if not found.
-        """
-        # Normalize the word
-        word = word.replace(chr(8216), "'").replace(chr(8217), "'")
-        word = unicodedata.normalize("NFKC", word)
-        word = "".join(self.numeric_if_needed(c) for c in word)
-
-        # Normalize Greek letters (e.g., α -> alpha, β -> beta)
-        word = self.normalize_greek(word)
-
-        # Calculate stress from capitalization
-        if stress is None and word != word.lower():
-            stress = self.cap_stresses[int(word == word.upper())]
-
-        ps, rating = self.get_word(word, tag, stress, ctx)
-        if ps is not None:
-            return (apply_stress(ps, stress), rating)
-
-        # Check for valid characters
-        if not all(ord(c) in LEXICON_ORDS for c in word):
-            return (None, None)
-
-        return (None, None)
+        """Look up phonemes for a word using the configured source precedence."""
+        resolution = self.resolve(
+            word, tag, stress, ctx, standalone=standalone
+        )
+        return resolution.phonemes, resolution.rating

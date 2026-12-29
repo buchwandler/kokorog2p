@@ -21,11 +21,7 @@ lexphon data install en-us:gold-expanded en-gb:gold fr-fr:gold
 lexphon data verify en-us:gold-expanded en-gb:gold fr-fr:gold
 ```
 
-The US English default is the `en-us:gold-expanded` asset, currently data version
-`2026.12.20`. If only the legacy `en-us:gold` asset is installed, default US lookup
-reports the explicit install and verify commands; it does not download data or fall back
-silently. Pass `lexicons="gold"` to keep selecting the legacy asset.
-
+The latest public expanded release is `data-2026.12.24`, an immutable combined v1 artifact. This v2-aware consumer rejects the old payload rather than treating it as a generated-only layer. The layered replacement is not yet published. Until it is published, use a consumer version compatible with the installed data. After publication, install and verify both `en-us:gold` and `en-us:gold-expanded`; `lexicons="gold"` remains baseline-only. A missing default asset still produces explicit install and verification commands; KokoroG2P does not download data or fall back silently.
 For fallback-only operation, pass `lexicons=()` and no dictionary data is required.
 
 ## Optional language and backend extras
