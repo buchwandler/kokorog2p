@@ -1,0 +1,48 @@
+rows:
+  - sha: 23b0381755e375f3e0c7dc5de88248f3707ab72e
+    inspected: false
+    inspected_paths:
+      - .github/workflows/tests.yml
+      - docs/advanced.md
+      - docs/api/english.md
+      - docs/en-us-gold-expanded-v2.md
+      - docs/en/PROVENANCE.md
+      - docs/installation.md
+      - docs/lexicons.md
+      - kokorog2p/en/g2p.py
+      - kokorog2p/en/lexicon.py
+      - kokorog2p/lexicons/runtime.py
+      - tests/test_en_gold_expanded_layers.py
+      - tests/test_en_gold_expanded_release.py
+      - tests/test_en_lexicon.py
+      - tests/test_external_g2lex_runtime.py
+    observed_behavior: ""
+    public_impact: unknown
+    decision: needs_review
+    target_entry_key: null
+    target_entry_id: null
+    notes: ""
+    stale: false
+  - sha: a5809a9fa4f26be7db8945e729ec1a081a31735a
+    inspected: false
+    inspected_paths:
+      - docs/advanced.md
+      - docs/api/english.md
+      - docs/en-us-gold-expanded-v2.md
+      - docs/en/PROVENANCE.md
+      - docs/installation.md
+      - docs/lexicons.md
+      - kokorog2p/en/g2p.py
+      - kokorog2p/en/lexicon.py
+      - kokorog2p/lexicons/runtime.py
+      - tests/test_en_gold_expanded_layers.py
+      - tests/test_en_gold_expanded_release.py
+      - tests/test_en_lexicon.py
+      - tests/test_external_g2lex_runtime.py
+    observed_behavior: ""
+    public_impact: unknown
+    decision: needs_review
+    target_entry_key: null
+    target_entry_id: null
+    notes: ""
+    stale: false

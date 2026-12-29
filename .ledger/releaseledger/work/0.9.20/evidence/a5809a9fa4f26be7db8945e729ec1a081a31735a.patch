@@ -1,0 +1,412 @@
+ docs/advanced.md                       |  6 +++++-
+ docs/api/english.md                    | 16 ++++++++++++++--
+ docs/en-us-gold-expanded-v2.md         | 29 ++++++++++++++++++++++++-----
+ docs/en/PROVENANCE.md                  | 22 +++++++++++++++++-----
+ docs/installation.md                   | 10 ++++++++--
+ docs/lexicons.md                       | 16 +++++++++++++---
+ kokorog2p/en/g2p.py                    |  9 +++------
+ kokorog2p/en/lexicon.py                | 22 +++++++++++-----------
+ kokorog2p/lexicons/runtime.py          |  6 +++---
+ tests/test_en_gold_expanded_layers.py  |  3 ---
+ tests/test_en_gold_expanded_release.py |  1 +
+ tests/test_en_lexicon.py               | 11 ++++++-----
+ tests/test_external_g2lex_runtime.py   |  4 +---
+ 13 files changed, 106 insertions(+), 49 deletions(-)
+
+diff --git a/docs/advanced.md b/docs/advanced.md
+index c478ec6..dd2b312 100644
+--- a/docs/advanced.md
++++ b/docs/advanced.md
+@@ -70,7 +70,11 @@ lexphon data install en-us:gold-expanded en-gb:gold fr-fr:gold
+ lexphon data verify en-us:gold-expanded en-gb:gold fr-fr:gold
+ ```
+
+-The latest public expanded release, `data-2026.12.24`, is immutable combined v1 data. The v2-aware consumer rejects it rather than treating it as a generated-only layer; the future v2 release is not published yet. Explicit `lexicons="gold"` remains baseline-only. Use `lexicons=()` for fallback-only operation. KokoroG2P remains offline at construction and lookup and does not invoke the Lexphon CLI or download missing data.
++The latest public expanded release, `data-2026.12.24`, is immutable combined v1 data.
++The v2-aware consumer rejects it rather than treating it as a generated-only layer; the
++future v2 release is not published yet. Explicit `lexicons="gold"` remains
++baseline-only. Use `lexicons=()` for fallback-only operation. KokoroG2P remains offline
++at construction and lookup and does not invoke the Lexphon CLI or download missing data.
+
+ ```python
+ from kokorog2p import get_g2p
+diff --git a/docs/api/english.md b/docs/api/english.md
+index 7185e0d..bf348ab 100644
+--- a/docs/api/english.md
++++ b/docs/api/english.md
+@@ -11,7 +11,11 @@ g2p = EnglishG2P(language="en-us", use_spacy=False)
+ print(g2p.phonemize("Hello world"))
+ ```
+
+-US English defaults to `en-us:gold-expanded`. The latest public expanded release, `data-2026.12.24`, is an immutable combined v1 asset. This v2-aware consumer rejects it; the layered generated-only replacement is not yet published. Use a consumer compatible with the installed data until a future v2 release has passed its separate review gates. Once published, install the selected assets before construction:
++US English defaults to `en-us:gold-expanded`. The latest public expanded release,
++`data-2026.12.24`, is an immutable combined v1 asset. This v2-aware consumer rejects it;
++the layered generated-only replacement is not yet published. Use a consumer compatible
++with the installed data until a future v2 release has passed its separate review gates.
++Once published, install the selected assets before construction:
+
+ ```bash
+ lexphon data install en-us:gold-expanded en-us:gold en-us:lexhint en-gb:gold en-gb:lexhint
+@@ -27,4 +31,12 @@ preserves supplied text and token offsets; semantic preparation belongs to the c
+
+ ## Lexicon controls
+
+-US English defaults to `gold-expanded`, keeps `gold` available for explicit baseline-only selection, and exposes an explicitly selected `lexhint` source. Gold values use `kokoro-v1`; LexHint values use IPA and pass through the English realization profile after decoding. The future v2 expanded asset is generated-only and layers over the separately installed gold lexicon and its morphology resolver. Lookup metadata distinguishes reviewed exception, baseline exact, baseline morphology, generated-layer and fallback sources. The manifest-bound provenance sidecar carries full generation records; selected-value lookup into it is not exposed by Lexphon. `use_spacy` and explicit local model settings control optional POS-aware tokenization.
++US English defaults to `gold-expanded`, keeps `gold` available for explicit
++baseline-only selection, and exposes an explicitly selected `lexhint` source. Gold
++values use `kokoro-v1`; LexHint values use IPA and pass through the English realization
++profile after decoding. The future v2 expanded asset is generated-only and layers over
++the separately installed gold lexicon and its morphology resolver. Lookup metadata
++distinguishes reviewed exception, baseline exact, baseline morphology, generated-layer
++and fallback sources. The manifest-bound provenance sidecar carries full generation
++records; selected-value lookup into it is not exposed by Lexphon. `use_spacy` and
++explicit local model settings control optional POS-aware tokenization.
+diff --git a/docs/en-us-gold-expanded-v2.md b/docs/en-us-gold-expanded-v2.md
+index 947bf0f..1c227a7 100644
+--- a/docs/en-us-gold-expanded-v2.md
++++ b/docs/en-us-gold-expanded-v2.md
+@@ -1,10 +1,29 @@
+ # US English expanded lexicon, layered v2
+
+-The future `en-us:gold-expanded` v2 asset retains the public ID but contains generated entries only. Runtime requires the separately installed `en-us:gold` baseline, validates its contracted logical identity, and resolves its exact entries and morphology before consulting generated entries. The baseline's data-version label need not match the candidate's.
++The future `en-us:gold-expanded` v2 asset retains the public ID but contains generated
++entries only. Runtime requires the separately installed `en-us:gold` baseline, validates
++its contracted logical identity, and resolves its exact entries and morphology before
++consulting generated entries. The baseline's data-version label need not match the
++candidate's.
+
+-Lookup precedence is explicit user overrides and source order, matching reviewed exception, original gold exact/morphology resolution, generated-only entries, then existing fallback. The `unlived` exception is limited to one lexical token after tokenization and never overrides an exact baseline entry. Result metadata distinguishes exception, baseline exact, baseline morphology, generated-layer and fallback resolution.
++Lookup precedence is explicit user overrides and source order, matching reviewed
++exception, original gold exact/morphology resolution, generated-only entries, then
++existing fallback. The `unlived` exception is limited to one lexical token after
++tokenization and never overrides an exact baseline entry. Result metadata distinguishes
++exception, baseline exact, baseline morphology, generated-layer and fallback resolution.
+
+-The manifest binds contract v2, the generated asset, baseline identity, reviewed-exception payload, required pronunciation-provenance sidecar, `kokoro-v1` encoding and minimum consumer version `0.9.20`. Missing or mismatched companions, stale baseline identity, tampering, unsupported contracts and older consumers fail explicitly. The previous combined v1 asset is not a compatibility layer for this runtime.
++The manifest binds contract v2, the generated asset, baseline identity,
++reviewed-exception payload, required pronunciation-provenance sidecar, `kokoro-v1`
++encoding and minimum consumer version `0.9.20`. Missing or mismatched companions, stale
++baseline identity, tampering, unsupported contracts and older consumers fail explicitly.
++The previous combined v1 asset is not a compatibility layer for this runtime.
+
+-While the published asset remains v1, CI runs the layered-contract and legacy-rejection tests and reports the full suite as NOT RUN. The broad suite uses the default public ID and cannot run against a combined v1 asset without violating the fail-closed contract. Once the paired v2 data release is installed, CI runs the full suite and quick reference check.
+-The public `data-2026.12.24` artifact remains immutable. The task-0025 v2 candidate is not yet published: its generated-word packet is unreviewed and listening, licensing and owner-publication gates remain pending. Do not install a candidate as released data. The producer repository contains the matching layered-contract, migration and release-gate documents under `docs/en-us-gold-expansion/`.
++While the published asset remains v1, CI runs the layered-contract and legacy-rejection
++tests and reports the full suite as NOT RUN. The broad suite uses the default public ID
++and cannot run against a combined v1 asset without violating the fail-closed contract.
++Once the paired v2 data release is installed, CI runs the full suite and quick reference
++check. The public `data-2026.12.24` artifact remains immutable. The task-0025 v2
++candidate is not yet published: its generated-word packet is unreviewed and listening,
++licensing and owner-publication gates remain pending. Do not install a candidate as
++released data. The producer repository contains the matching layered-contract, migration
++and release-gate documents under `docs/en-us-gold-expansion/`.
+diff --git a/docs/en/PROVENANCE.md b/docs/en/PROVENANCE.md
+index 2f7913b..d5e4149 100644
+--- a/docs/en/PROVENANCE.md
++++ b/docs/en/PROVENANCE.md
+@@ -32,11 +32,23 @@ selected source value
+     -> Kokoro inventory validation
+ ```
+
+-The latest public `en-us:gold-expanded` release is `data-2026.12.24`, an immutable combined v1 artifact. Its release sidecar describes the v1 LexHint inventory and generated eSpeak values; that release's metadata and approvals do not transfer to a v2 build.
+-
+-Task-0025 prepares a v2 generated-only candidate under the same future public ID, layered over a separately installed `en-us:gold` baseline. LexHint supplies spelling inventory only; generated additions use pinned eSpeak-NG and the KokoroG2P converter. The full audit and deterministic review packet are candidate-bound. The packet remains unreviewed, and listening, licensing and publication approvals have not run. In v2, `unlived` is a separate standalone-only reviewed exception, not an approved generated pronunciation.
+-
+-The v2 sidecar is gzip JSONL and binds to the generated asset hash. KokoroG2P result metadata identifies the lookup layer and source, while the full per-entry sidecar record remains a dataset artifact rather than an application-facing lookup API. Ordinary lookup fails explicitly for an old combined v1 asset when used with the v2-aware consumer.
++The latest public `en-us:gold-expanded` release is `data-2026.12.24`, an immutable
++combined v1 artifact. Its release sidecar describes the v1 LexHint inventory and
++generated eSpeak values; that release's metadata and approvals do not transfer to a v2
++build.
++
++Task-0025 prepares a v2 generated-only candidate under the same future public ID,
++layered over a separately installed `en-us:gold` baseline. LexHint supplies spelling
++inventory only; generated additions use pinned eSpeak-NG and the KokoroG2P converter.
++The full audit and deterministic review packet are candidate-bound. The packet remains
++unreviewed, and listening, licensing and publication approvals have not run. In v2,
++`unlived` is a separate standalone-only reviewed exception, not an approved generated
++pronunciation.
++
++The v2 sidecar is gzip JSONL and binds to the generated asset hash. KokoroG2P result
++metadata identifies the lookup layer and source, while the full per-entry sidecar record
++remains a dataset artifact rather than an application-facing lookup API. Ordinary lookup
++fails explicitly for an old combined v1 asset when used with the v2-aware consumer.
+
+ The data build records KokoroG2P 0.9.17 wheel SHA-256
+ `8f0352a3df400b32a83c63ffcc0e204fdb406195c785667f162907a26bc75189` and eSpeak-NG
+diff --git a/docs/installation.md b/docs/installation.md
+index ccf3b03..d19b4b6 100644
+--- a/docs/installation.md
++++ b/docs/installation.md
+@@ -21,8 +21,14 @@ lexphon data install en-us:gold-expanded en-gb:gold fr-fr:gold
+ lexphon data verify en-us:gold-expanded en-gb:gold fr-fr:gold
+ ```
+
+-The latest public expanded release is `data-2026.12.24`, an immutable combined v1 artifact. This v2-aware consumer rejects the old payload rather than treating it as a generated-only layer. The layered replacement is not yet published. Until it is published, use a consumer version compatible with the installed data. After publication, install and verify both `en-us:gold` and `en-us:gold-expanded`; `lexicons="gold"` remains baseline-only. A missing default asset still produces explicit install and verification commands; KokoroG2P does not download data or fall back silently.
+-For fallback-only operation, pass `lexicons=()` and no dictionary data is required.
++The latest public expanded release is `data-2026.12.24`, an immutable combined v1
++artifact. This v2-aware consumer rejects the old payload rather than treating it as a
++generated-only layer. The layered replacement is not yet published. Until it is
++published, use a consumer version compatible with the installed data. After publication,
++install and verify both `en-us:gold` and `en-us:gold-expanded`; `lexicons="gold"`
++remains baseline-only. A missing default asset still produces explicit install and
++verification commands; KokoroG2P does not download data or fall back silently. For
++fallback-only operation, pass `lexicons=()` and no dictionary data is required.
+
+ ## Optional language and backend extras
+
+diff --git a/docs/lexicons.md b/docs/lexicons.md
+index 00471ba..85713d8 100644
+--- a/docs/lexicons.md
++++ b/docs/lexicons.md
+@@ -31,9 +31,19 @@ select `gold`. Use `lexicons="gold"` to explicitly select the legacy US asset,
+ `lexicons="lexhint"` for the IPA source, and `lexicons=()` for fallback-only operation.
+ `silver` is not an English runtime option.
+
+-The latest public expanded release before layered replacement is `data-2026.12.24`. It is an immutable combined v1 artifact. This v2-aware consumer intentionally rejects that old payload instead of interpreting it as a generated-only layer. A future release will replace the same public ID with a v2 generated-only layer and the separate `en-us:gold` baseline; the manifest declares minimum KokoroG2P `0.9.20`. The v2 candidate is not yet published. Do not mix the v2 consumer with the historical v1 expanded asset or treat prior quality and licensing statuses as approvals for v2.
+-
+-Runtime lookup remains offline. In v2, result metadata distinguishes exception, baseline exact, baseline morphology, generated-layer and fallback resolution. Full generation records remain in the manifest-bound provenance sidecar; selected-value lookup into that sidecar is not exposed by Lexphon. Missing or mismatched v2 layers fail explicitly. See the [layer contract and migration notes](en-us-gold-expanded-v2.md).
++The latest public expanded release before layered replacement is `data-2026.12.24`. It
++is an immutable combined v1 artifact. This v2-aware consumer intentionally rejects that
++old payload instead of interpreting it as a generated-only layer. A future release will
++replace the same public ID with a v2 generated-only layer and the separate `en-us:gold`
++baseline; the manifest declares minimum KokoroG2P `0.9.20`. The v2 candidate is not yet
++published. Do not mix the v2 consumer with the historical v1 expanded asset or treat
++prior quality and licensing statuses as approvals for v2.
++
++Runtime lookup remains offline. In v2, result metadata distinguishes exception, baseline
++exact, baseline morphology, generated-layer and fallback resolution. Full generation
++records remain in the manifest-bound provenance sidecar; selected-value lookup into that
++sidecar is not exposed by Lexphon. Missing or mismatched v2 layers fail explicitly. See
++the [layer contract and migration notes](en-us-gold-expanded-v2.md).
+
+ Released Lexphon catalog entries are the source of truth for these IDs. Install and
+ verify the requested layers before integration or dictionary-backed release checks.
+diff --git a/kokorog2p/en/g2p.py b/kokorog2p/en/g2p.py
+index a086fe5..0394904 100644
+--- a/kokorog2p/en/g2p.py
++++ b/kokorog2p/en/g2p.py
+@@ -357,9 +357,7 @@ class EnglishG2P(G2PBase):
+         standalone: bool,
+     ) -> LexiconResolution:
+         if isinstance(self.lexicon, Lexicon):
+-            return self.lexicon.resolve(
+-                word, tag, stress, ctx, standalone=standalone
+-            )
++            return self.lexicon.resolve(word, tag, stress, ctx, standalone=standalone)
+         phonemes, rating = self.lexicon(word, tag, stress, ctx)
+         return LexiconResolution(phonemes, rating)
+
+@@ -392,9 +390,7 @@ class EnglishG2P(G2PBase):
+             start: int, end: int
+         ) -> tuple[list[EnglishSubtoken], list[int]] | None:
+             word = "".join(item.text for item in subtokens[start:end])
+-            resolution = self._resolve_lexicon(
+-                word, tag, None, ctx, standalone=False
+-            )
++            resolution = self._resolve_lexicon(word, tag, None, ctx, standalone=False)
+             phonemes, rating = resolution.phonemes, resolution.rating
+             if phonemes is not None:
+                 first = subtokens[start]
+@@ -523,6 +519,7 @@ class EnglishG2P(G2PBase):
+                 "phoneme_encoding": hit.phoneme_encoding,
+             },
+         )
++
+     def _record_processing_lexicon_provenance(
+         self,
+         token: ProcessingToken,
+diff --git a/kokorog2p/en/lexicon.py b/kokorog2p/en/lexicon.py
+index 971af7f..691b2db 100644
+--- a/kokorog2p/en/lexicon.py
++++ b/kokorog2p/en/lexicon.py
+@@ -135,6 +135,7 @@ class LexiconResolution:
+     details: Mapping[str, object] | None = None
+     blocked: bool = False
+
++
+ def clear_lexicon_cache() -> None:
+     """Compatibility wrapper for the shared G2Lex resource cache."""
+     from kokorog2p.lexicons.runtime import clear_resource_cache
+@@ -319,10 +320,14 @@ class Lexicon:
+             for candidate in (word, key)
+         ):
+             return None
+-        if self._baseline_lexicon is not None and any(
+-            self._baseline_lexicon.lookup_hit(candidate) is not None
+-            for candidate in (word, key)
+-        ) and record.get("overrides_exact_baseline") is not True:
++        if (
++            self._baseline_lexicon is not None
++            and any(
++                self._baseline_lexicon.lookup_hit(candidate) is not None
++                for candidate in (word, key)
++            )
++            and record.get("overrides_exact_baseline") is not True
++        ):
+             return None
+         payload = self._reviewed_exception_payload or {}
+         return LexiconHit(
+@@ -343,9 +348,7 @@ class Lexicon:
+             source_kind="reviewed-exception",
+         )
+
+-    def lookup_hit(
+-        self, word: str, *, standalone: bool = True
+-    ) -> LexiconHit | None:
++    def lookup_hit(self, word: str, *, standalone: bool = True) -> LexiconHit | None:
+         """Return a reviewed exception or the first selected exact lexical hit."""
+         exception = self._reviewed_exception_hit(word, standalone=standalone)
+         return exception if exception is not None else self._selected_hit(word)
+@@ -909,7 +912,6 @@ class Lexicon:
+                     blocked=True,
+                 )
+
+-
+         return LexiconResolution(None, None)
+
+     def resolve(
+@@ -971,7 +973,5 @@ class Lexicon:
+         standalone: bool = True,
+     ) -> tuple[str | None, int | None]:
+         """Look up phonemes for a word using the configured source precedence."""
+-        resolution = self.resolve(
+-            word, tag, stress, ctx, standalone=standalone
+-        )
++        resolution = self.resolve(word, tag, stress, ctx, standalone=standalone)
+         return resolution.phonemes, resolution.rating
+diff --git a/kokorog2p/lexicons/runtime.py b/kokorog2p/lexicons/runtime.py
+index 27e06df..27d63bc 100644
+--- a/kokorog2p/lexicons/runtime.py
++++ b/kokorog2p/lexicons/runtime.py
+@@ -183,9 +183,8 @@ def _validate_gold_expanded_contract(
+             or installed_baseline.get("id") != "en-us:gold"
+             or baseline.get("entry_count") != baseline_metadata.get("entry_count")
+             or baseline.get("logical_sha256") != baseline_metadata.get("logical_sha256")
+-            or baseline.get("logical_sha256") != installed_baseline.get(
+-                "logical_sha256"
+-            )
++            or baseline.get("logical_sha256")
++            != installed_baseline.get("logical_sha256")
+             or not isinstance(metadata.get("data_version"), str)
+         ):
+             raise ValueError(
+@@ -274,6 +273,7 @@ def _acquire_resource(spec: LexiconSpec, store: DataStore) -> _SharedLexiconReso
+         resource.leases += 1
+         return resource
+
++
+ def _file_sha256(path: Path) -> str:
+     digest = hashlib.sha256()
+     with path.open("rb") as stream:
+diff --git a/tests/test_en_gold_expanded_layers.py b/tests/test_en_gold_expanded_layers.py
+index fb98ab6..5629449 100644
+--- a/tests/test_en_gold_expanded_layers.py
++++ b/tests/test_en_gold_expanded_layers.py
+@@ -186,7 +186,6 @@ def test_exact_baseline_and_explicit_sources_keep_precedence(monkeypatch: Any) -
+         assert explicit.phonemes == "sˈi"
+         assert explicit.source == "local-g2lex"
+
+-
+         explicit_special = lexicon.resolve("a")
+         assert explicit_special.phonemes == "sˈi"
+         assert explicit_special.source == "local-g2lex"
+@@ -221,7 +220,6 @@ def test_explicit_named_source_precedes_generated_layer(monkeypatch: Any) -> Non
+         lexicon.close()
+
+
+-
+ def test_g2p_records_standalone_exception_and_contextual_generated_source(
+     monkeypatch: Any,
+ ) -> None:
+@@ -251,7 +249,6 @@ def test_g2p_records_standalone_exception_and_contextual_generated_source(
+         g2p.lexicon.close()
+
+
+-
+ @pytest.mark.integration
+ @pytest.mark.skipif(
+     not os.environ.get("KOKOROG2P_EN_US_GOLD_EXPANDED_CANDIDATE_PATH"),
+diff --git a/tests/test_en_gold_expanded_release.py b/tests/test_en_gold_expanded_release.py
+index 93a4225..a60f093 100644
+--- a/tests/test_en_gold_expanded_release.py
++++ b/tests/test_en_gold_expanded_release.py
+@@ -70,6 +70,7 @@ def test_released_en_us_gold_expanded_uses_layered_v2_or_rejects_v1() -> None:
+         baseline.close()
+         expanded.close()
+
++
+ @pytest.mark.integration
+ @pytest.mark.skipif(
+     not os.environ.get("KOKOROG2P_EN_US_GOLD_EXPANDED_SIDECAR_PATH"),
+diff --git a/tests/test_en_lexicon.py b/tests/test_en_lexicon.py
+index c80e7d1..606e1a5 100644
+--- a/tests/test_en_lexicon.py
++++ b/tests/test_en_lexicon.py
+@@ -23,6 +23,7 @@ class FakeSelected:
+             lexicon_id="en-us:gold",
+             metadata={"id": "en-us:gold"},
+         )
++
+     def metadata(self, name: str) -> dict[str, object]:
+         if name == "gold-expanded":
+             return {
+@@ -36,7 +37,6 @@ class FakeSelected:
+             }
+         return {}
+
+-
+     def __contains__(self, word: object) -> bool:
+         return word in self.values
+
+@@ -67,10 +67,10 @@ def test_default_lexicon_uses_expanded_for_us_and_gold_for_british(monkeypatch)
+     monkeypatch.setattr(
+         en_lexicon,
+         "open_sources",
+-        lambda language, sources, **kwargs: source_calls.append(
+-            (language, tuple(source.name for source in sources))
+-        )
+-        or selected,
++        lambda language, sources, **kwargs: (
++            source_calls.append((language, tuple(source.name for source in sources)))
++            or selected
++        ),
+     )
+
+     us = Lexicon()
+@@ -88,6 +88,7 @@ def test_default_lexicon_uses_expanded_for_us_and_gold_for_british(monkeypatch)
+     us.close()
+     british.close()
+
++
+ def test_missing_default_requires_explicit_install_without_downloading(
+     tmp_path, monkeypatch
+ ) -> None:
+diff --git a/tests/test_external_g2lex_runtime.py b/tests/test_external_g2lex_runtime.py
+index 8edb5c5..684b01a 100644
+--- a/tests/test_external_g2lex_runtime.py
++++ b/tests/test_external_g2lex_runtime.py
+@@ -78,8 +78,6 @@ def test_external_runtime_opens_read_only_and_keys_cache_by_store(
+     assert all(handle.closed for handle in handles)
+
+
+-
+-
+ def test_gold_expanded_resource_cache_includes_baseline_identity(
+     monkeypatch, tmp_path
+ ) -> None:
+@@ -111,6 +109,7 @@ def test_gold_expanded_resource_cache_includes_baseline_identity(
+     runtime.clear_resource_cache()
+     assert all(handle.closed for handle in handles)
+
++
+ def test_missing_external_asset_is_actionable(tmp_path) -> None:
+     with pytest.raises(
+         LexiconNotInstalledError,
+@@ -121,7 +120,6 @@ def test_missing_external_asset_is_actionable(tmp_path) -> None:
+         )
+
+
+-
+ def test_gold_expanded_contract_accepts_replacement_data_version(
+     monkeypatch, tmp_path
+ ) -> None:

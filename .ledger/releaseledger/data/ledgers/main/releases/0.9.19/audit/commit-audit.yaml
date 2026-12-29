@@ -2,14 +2,14 @@ schema_version: 1
 object_type: commit_audit_sheet
 versioning:
   schema_version: 1
-  revision: 3
+  revision: 5
 release_version: 0.9.19
 git_base_ref: v0.9.18
 git_base_sha: 9687071be278ae6a56c221d857b9dbf84afe383c
-git_head_ref: HEAD
-git_head_sha: fa41ab17102b527a2923007ec66a22b8244f60fc
-git_range: 9687071be278ae6a56c221d857b9dbf84afe383c..fa41ab17102b527a2923007ec66a22b8244f60fc
-commit_count: 1
+git_head_ref: v0.9.19
+git_head_sha: 4b0a579ee981adfcbfb337468727ef8556f75daa
+git_range: 9687071be278ae6a56c221d857b9dbf84afe383c..4b0a579ee981adfcbfb337468727ef8556f75daa
+commit_count: 3
 rows:
   - sha: fa41ab17102b527a2923007ec66a22b8244f60fc
     source_ref: git:fa41ab17102b527a2923007ec66a22b8244f60fc
@@ -40,3 +40,61 @@ rows:
     evidence_subject: "fix: suffix s"
     target_entry_id: entry-0001
     notes: ""
+  - sha: a81d5e98752753832724dcfc94441668bd763429
+    source_ref: git:a81d5e98752753832724dcfc94441668bd763429
+    short_sha: a81d5e9
+    changed_paths:
+      - .ledger/releaseledger/data/ledgers/main/events/events.jsonl
+      - .ledger/releaseledger/data/ledgers/main/releases/0.9.19/audit/commit-audit.yaml
+      - .ledger/releaseledger/data/ledgers/main/releases/0.9.19/entries/entry-0001.md
+      - .ledger/releaseledger/data/ledgers/main/releases/0.9.19/release.md
+      - .ledger/releaseledger/work/0.9.19/audit-decisions.yaml
+      - .ledger/releaseledger/work/0.9.19/audit.yaml
+      - .ledger/releaseledger/work/0.9.19/entries.yaml
+      - .ledger/releaseledger/work/0.9.19/evidence/fa41ab17102b527a2923007ec66a22b8244f60fc.patch
+      - .ledger/releaseledger/work/0.9.19/evidence/manifest.json
+      - .ledger/releaseledger/work/0.9.19/range.json
+      - docs/changelog.md
+      - tests/test_en_gold_expanded_release.py
+    stats:
+      files_changed: 12
+      insertions: 544
+      deletions: 7
+    inspected: true
+    inspected_paths:
+      - docs/changelog.md
+      - tests/test_en_gold_expanded_release.py
+    observed_behavior:
+      Records existing release notes and relaxes lexicon asset test assumptions.
+    public_impact: internal
+    decision: internal
+    stale: false
+    evidence_subject: "doc: changelog"
+    notes: Release bookkeeping and test maintenance.
+  - sha: 4b0a579ee981adfcbfb337468727ef8556f75daa
+    source_ref: git:4b0a579ee981adfcbfb337468727ef8556f75daa
+    short_sha: 4b0a579
+    changed_paths:
+      - kokorog2p/en/g2p.py
+      - tests/test_en_lexicon.py
+      - tests/test_en_subtokens.py
+      - tests/test_pipeline_api.py
+    stats:
+      files_changed: 4
+      insertions: 156
+      deletions: 21
+    inspected: true
+    inspected_paths:
+      - kokorog2p/en/g2p.py
+      - tests/test_en_subtokens.py
+      - tests/test_en_lexicon.py
+      - tests/test_pipeline_api.py
+    observed_behavior:
+      Merges contiguous spaCy possessive suffix tokens with their stems so pronunciation
+      and source spans agree across tokenizer paths.
+    public_impact: public
+    decision: grouped
+    stale: false
+    evidence_subject: "feat: improve s ending"
+    target_entry_id: entry-0001
+    notes: Extends the existing possessive fix to spaCy.

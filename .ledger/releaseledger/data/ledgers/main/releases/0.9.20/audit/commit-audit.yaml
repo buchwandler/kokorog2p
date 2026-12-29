@@ -1,0 +1,89 @@
+schema_version: 1
+object_type: commit_audit_sheet
+versioning:
+  schema_version: 1
+  revision: 3
+release_version: 0.9.20
+git_base_ref: v0.9.19
+git_base_sha: 4b0a579ee981adfcbfb337468727ef8556f75daa
+git_head_ref: HEAD
+git_head_sha: e4c96cfc4d6ca80e987649331932bd73fa9fed1a
+git_range: 4b0a579ee981adfcbfb337468727ef8556f75daa..e4c96cfc4d6ca80e987649331932bd73fa9fed1a
+commit_count: 3
+rows:
+  - sha: 23b0381755e375f3e0c7dc5de88248f3707ab72e
+    source_ref: git:23b0381755e375f3e0c7dc5de88248f3707ab72e
+    short_sha: 23b0381
+    changed_paths:
+      - .github/workflows/tests.yml
+      - docs/advanced.md
+      - docs/api/english.md
+      - docs/en-us-gold-expanded-v2.md
+      - docs/en/PROVENANCE.md
+      - docs/installation.md
+      - docs/lexicons.md
+      - kokorog2p/en/g2p.py
+      - kokorog2p/en/lexicon.py
+      - kokorog2p/lexicons/runtime.py
+      - tests/test_en_gold_expanded_layers.py
+      - tests/test_en_gold_expanded_release.py
+      - tests/test_en_lexicon.py
+      - tests/test_external_g2lex_runtime.py
+    stats:
+      files_changed: 14
+      insertions: 1174
+      deletions: 114
+    inspected: true
+    inspected_paths:
+      - kokorog2p/en/g2p.py
+      - kokorog2p/en/lexicon.py
+      - kokorog2p/lexicons/runtime.py
+      - docs/en-us-gold-expanded-v2.md
+      - docs/installation.md
+      - tests/test_en_gold_expanded_layers.py
+    observed_behavior:
+      Introduces validated layered English lexicon lookup, baseline morphology
+      precedence and resolution metadata; rejects the previously published combined v1
+      asset.
+    public_impact: public
+    decision: accepted
+    stale: false
+    evidence_subject: "feat: add layered gold-expanded lookup"
+    target_entry_key: layered
+    target_entry_id: entry-0001
+    notes: The v2 data asset is not yet published.
+  - sha: a5809a9fa4f26be7db8945e729ec1a081a31735a
+    source_ref: git:a5809a9fa4f26be7db8945e729ec1a081a31735a
+    short_sha: a5809a9
+    changed_paths:
+      - docs/advanced.md
+      - docs/api/english.md
+      - docs/en-us-gold-expanded-v2.md
+      - docs/en/PROVENANCE.md
+      - docs/installation.md
+      - docs/lexicons.md
+      - kokorog2p/en/g2p.py
+      - kokorog2p/en/lexicon.py
+      - kokorog2p/lexicons/runtime.py
+      - tests/test_en_gold_expanded_layers.py
+      - tests/test_en_gold_expanded_release.py
+      - tests/test_en_lexicon.py
+      - tests/test_external_g2lex_runtime.py
+    stats:
+      files_changed: 13
+      insertions: 106
+      deletions: 49
+    inspected: true
+    inspected_paths:
+      - kokorog2p/en/g2p.py
+      - kokorog2p/en/lexicon.py
+      - kokorog2p/lexicons/runtime.py
+      - docs/en-us-gold-expanded-v2.md
+    observed_behavior:
+      Formats the new implementation and wraps documentation without changing the
+      layered lookup behavior.
+    public_impact: internal
+    decision: internal
+    stale: false
+    evidence_subject: "chore: pre-commit"
+    notes: Formatting only.

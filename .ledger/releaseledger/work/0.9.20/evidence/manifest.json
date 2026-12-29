@@ -1,0 +1,63 @@
+{
+  "candidate_count": 2,
+  "candidates": [
+    {
+      "additions": 1174,
+      "deletions": 114,
+      "patch_file": "23b0381755e375f3e0c7dc5de88248f3707ab72e.patch",
+      "patch_sha256": "bcd31e0c88910020aad2a11d935be0bde55ebc5c4ab8c1d14e124f5a2aa761a1",
+      "paths": [
+        ".github/workflows/tests.yml",
+        "docs/advanced.md",
+        "docs/api/english.md",
+        "docs/en-us-gold-expanded-v2.md",
+        "docs/en/PROVENANCE.md",
+        "docs/installation.md",
+        "docs/lexicons.md",
+        "kokorog2p/en/g2p.py",
+        "kokorog2p/en/lexicon.py",
+        "kokorog2p/lexicons/runtime.py",
+        "tests/test_en_gold_expanded_layers.py",
+        "tests/test_en_gold_expanded_release.py",
+        "tests/test_en_lexicon.py",
+        "tests/test_external_g2lex_runtime.py"
+      ],
+      "sha": "23b0381755e375f3e0c7dc5de88248f3707ab72e",
+      "short_sha": "23b0381",
+      "source_ref": "git:23b0381755e375f3e0c7dc5de88248f3707ab72e"
+    },
+    {
+      "additions": 106,
+      "deletions": 49,
+      "patch_file": "a5809a9fa4f26be7db8945e729ec1a081a31735a.patch",
+      "patch_sha256": "48551b2a3cfd209f6e92f25bc658624861f0f0210f1712dd0aa5841885ec6f5f",
+      "paths": [
+        "docs/advanced.md",
+        "docs/api/english.md",
+        "docs/en-us-gold-expanded-v2.md",
+        "docs/en/PROVENANCE.md",
+        "docs/installation.md",
+        "docs/lexicons.md",
+        "kokorog2p/en/g2p.py",
+        "kokorog2p/en/lexicon.py",
+        "kokorog2p/lexicons/runtime.py",
+        "tests/test_en_gold_expanded_layers.py",
+        "tests/test_en_gold_expanded_release.py",
+        "tests/test_en_lexicon.py",
+        "tests/test_external_g2lex_runtime.py"
+      ],
+      "sha": "a5809a9fa4f26be7db8945e729ec1a081a31735a",
+      "short_sha": "a5809a9",
+      "source_ref": "git:a5809a9fa4f26be7db8945e729ec1a081a31735a"
+    }
+  ],
+  "git_base_ref": "4b0a579ee981adfcbfb337468727ef8556f75daa",
+  "git_base_sha": "4b0a579ee981adfcbfb337468727ef8556f75daa",
+  "git_head_ref": "e4c96cfc4d6ca80e987649331932bd73fa9fed1a",
+  "git_head_sha": "e4c96cfc4d6ca80e987649331932bd73fa9fed1a",
+  "git_object_format": "sha1",
+  "include_merges": "nontrivial",
+  "object_type": "git_evidence_manifest",
+  "release_version": "0.9.20",
+  "schema_version": 1
+}
