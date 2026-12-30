@@ -1,0 +1,86 @@
+schema_version: 1
+object_type: commit_audit_sheet
+versioning:
+  schema_version: 1
+  revision: 3
+release_version: 0.9.22
+git_base_ref: v0.9.21
+git_base_sha: fbd7a63dee2e770e7f5f9e6b54ce5ba49a612d2e
+git_head_ref: HEAD
+git_head_sha: e5ab48d0767b7e2f9e27a637641d604760312283
+git_range: fbd7a63dee2e770e7f5f9e6b54ce5ba49a612d2e..e5ab48d0767b7e2f9e27a637641d604760312283
+commit_count: 2
+rows:
+  - sha: 8aa065ac9fc96deac876430ac0b75630b12e6d08
+    source_ref: git:8aa065ac9fc96deac876430ac0b75630b12e6d08
+    short_sha: 8aa065a
+    changed_paths:
+      - kokorog2p/en/lexicon.py
+      - tests/test_en_gold_expanded_layers.py
+    stats:
+      files_changed: 2
+      insertions: 19
+      deletions: 2
+    inspected: true
+    inspected_paths:
+      - kokorog2p/en/lexicon.py
+      - tests/test_en_gold_expanded_layers.py
+    observed_behavior:
+      Generated English lexicon lookup lowercases input before retrieving both
+      pronunciation and provenance; a test covers a capitalized word.
+    public_impact: public
+    decision: accepted
+    stale: false
+    evidence_subject: "feat: fix lookup"
+    target_entry_id: entry-0001
+    notes: ""
+  - sha: e5ab48d0767b7e2f9e27a637641d604760312283
+    source_ref: git:e5ab48d0767b7e2f9e27a637641d604760312283
+    short_sha: e5ab48d
+    changed_paths:
+      - kokorog2p/__init__.py
+      - kokorog2p/backends/espeak/backend.py
+      - kokorog2p/de/g2p.py
+      - kokorog2p/de/lexicon.py
+      - kokorog2p/en/phoneme_codec.py
+      - kokorog2p/hi/g2p.py
+      - kokorog2p/kk/g2p.py
+      - kokorog2p/lexicons/lexphon_backend.py
+      - kokorog2p/lexicons/runtime.py
+      - kokorog2p/pt/g2p.py
+      - kokorog2p/ru/g2p.py
+      - kokorog2p/stress.py
+      - kokorog2p/sv/g2p.py
+      - kokorog2p/th/g2p.py
+      - kokorog2p/vi/__init__.py
+      - kokorog2p/vi/g2p.py
+    stats:
+      files_changed: 16
+      insertions: 56
+      deletions: 36
+    inspected: true
+    inspected_paths:
+      - kokorog2p/__init__.py
+      - kokorog2p/backends/espeak/backend.py
+      - kokorog2p/de/g2p.py
+      - kokorog2p/de/lexicon.py
+      - kokorog2p/en/phoneme_codec.py
+      - kokorog2p/hi/g2p.py
+      - kokorog2p/kk/g2p.py
+      - kokorog2p/lexicons/lexphon_backend.py
+      - kokorog2p/lexicons/runtime.py
+      - kokorog2p/pt/g2p.py
+      - kokorog2p/ru/g2p.py
+      - kokorog2p/stress.py
+      - kokorog2p/sv/g2p.py
+      - kokorog2p/th/g2p.py
+      - kokorog2p/vi/__init__.py
+      - kokorog2p/vi/g2p.py
+    observed_behavior:
+      Type annotations and local variables were revised across language frontends and
+      lexicon code, with equivalent runtime processing.
+    public_impact: internal
+    decision: internal
+    stale: false
+    evidence_subject: "chore: mypy"
+    notes: ""

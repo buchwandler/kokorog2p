@@ -260,7 +260,11 @@ def _acquire_resource(spec: LexiconSpec, store: DataStore) -> _SharedLexiconReso
             raise ValueError(f"installed lexicon asset hash mismatch for {spec.id}")
 
     key_parts: tuple[str, ...] = (
-        "lexphon", _store_key(store), spec.id, str(path), content_sha256
+        "lexphon",
+        _store_key(store),
+        spec.id,
+        str(path),
+        content_sha256,
     )
     if spec.name == "gold-expanded":
         try:

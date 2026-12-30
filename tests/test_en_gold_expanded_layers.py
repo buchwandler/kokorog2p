@@ -245,6 +245,7 @@ def test_generated_layer_lookup_normalizes_case(monkeypatch: Any) -> None:
     finally:
         lexicon.close()
 
+
 def test_g2p_records_reviewed_exception_in_standalone_and_sentence_contexts(
     monkeypatch: Any,
 ) -> None:

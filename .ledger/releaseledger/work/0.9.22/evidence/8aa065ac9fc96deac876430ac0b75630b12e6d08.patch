@@ -1,0 +1,48 @@
+ kokorog2p/en/lexicon.py               |  5 +++--
+ tests/test_en_gold_expanded_layers.py | 16 ++++++++++++++++
+ 2 files changed, 19 insertions(+), 2 deletions(-)
+
+diff --git a/kokorog2p/en/lexicon.py b/kokorog2p/en/lexicon.py
+index 4f7ba90..e8ffee5 100644
+--- a/kokorog2p/en/lexicon.py
++++ b/kokorog2p/en/lexicon.py
+@@ -897,9 +897,10 @@ class Lexicon:
+                 )
+
+         if self._generated_lexicon is not None:
+-            generated_hit = self._generated_lexicon.lookup_hit(word)
++            generated_word = word.lower()
++            generated_hit = self._generated_lexicon.lookup_hit(generated_word)
+             generated_ps, generated_rating = self._generated_lexicon.lookup(
+-                word, tag, stress, ctx
++                generated_word, tag, stress, ctx
+             )
+             if generated_ps is not None:
+                 return LexiconResolution(
+diff --git a/tests/test_en_gold_expanded_layers.py b/tests/test_en_gold_expanded_layers.py
+index 6cb66d3..65431e0 100644
+--- a/tests/test_en_gold_expanded_layers.py
++++ b/tests/test_en_gold_expanded_layers.py
+@@ -229,6 +229,22 @@ def test_explicit_named_source_precedes_generated_layer(monkeypatch: Any) -> Non
+         lexicon.close()
+
+
++def test_generated_layer_lookup_normalizes_case(monkeypatch: Any) -> None:
++    _install_sources(
++        monkeypatch,
++        {
++            "gold": {},
++            "gold-expanded": {"an'gaafaru": "ˈæŋɡɑfˌɑɹɹu"},
++        },
++    )
++    lexicon = Lexicon()
++    try:
++        resolved = lexicon.resolve("An'gaafaru")
++        assert resolved.phonemes == "ˈæŋɡɑfˌɑɹɹu"
++        assert resolved.source == "generated-entry"
++    finally:
++        lexicon.close()
++
+ def test_g2p_records_reviewed_exception_in_standalone_and_sentence_contexts(
+     monkeypatch: Any,
+ ) -> None:

@@ -1,0 +1,43 @@
+rows:
+  - sha: 8aa065ac9fc96deac876430ac0b75630b12e6d08
+    inspected: true
+    inspected_paths:
+      - kokorog2p/en/lexicon.py
+      - tests/test_en_gold_expanded_layers.py
+    observed_behavior:
+      Generated English lexicon lookup lowercases input before retrieving both
+      pronunciation and provenance; a test covers a capitalized word.
+    public_impact: public
+    decision: accepted
+    target_entry_key: null
+    target_entry_id: null
+    notes: ""
+    stale: false
+  - sha: e5ab48d0767b7e2f9e27a637641d604760312283
+    inspected: true
+    inspected_paths:
+      - kokorog2p/__init__.py
+      - kokorog2p/backends/espeak/backend.py
+      - kokorog2p/de/g2p.py
+      - kokorog2p/de/lexicon.py
+      - kokorog2p/en/phoneme_codec.py
+      - kokorog2p/hi/g2p.py
+      - kokorog2p/kk/g2p.py
+      - kokorog2p/lexicons/lexphon_backend.py
+      - kokorog2p/lexicons/runtime.py
+      - kokorog2p/pt/g2p.py
+      - kokorog2p/ru/g2p.py
+      - kokorog2p/stress.py
+      - kokorog2p/sv/g2p.py
+      - kokorog2p/th/g2p.py
+      - kokorog2p/vi/__init__.py
+      - kokorog2p/vi/g2p.py
+    observed_behavior:
+      Type annotations and local variables were revised across language frontends and
+      lexicon code, with equivalent runtime processing.
+    public_impact: internal
+    decision: internal
+    target_entry_key: null
+    target_entry_id: null
+    notes: ""
+    stale: false

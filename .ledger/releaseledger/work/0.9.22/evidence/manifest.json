@@ -1,0 +1,51 @@
+{
+  "candidate_count": 2,
+  "candidates": [
+    {
+      "additions": 19,
+      "deletions": 2,
+      "patch_file": "8aa065ac9fc96deac876430ac0b75630b12e6d08.patch",
+      "patch_sha256": "68669467b7f91a391b6cadee4fc1e21ba1ce727f48764ef90e76c80789f88434",
+      "paths": ["kokorog2p/en/lexicon.py", "tests/test_en_gold_expanded_layers.py"],
+      "sha": "8aa065ac9fc96deac876430ac0b75630b12e6d08",
+      "short_sha": "8aa065a",
+      "source_ref": "git:8aa065ac9fc96deac876430ac0b75630b12e6d08"
+    },
+    {
+      "additions": 56,
+      "deletions": 36,
+      "patch_file": "e5ab48d0767b7e2f9e27a637641d604760312283.patch",
+      "patch_sha256": "b88ce22223283404b5644a6d07c75a2ec828aef3e9fd265704e696404556ea3c",
+      "paths": [
+        "kokorog2p/__init__.py",
+        "kokorog2p/backends/espeak/backend.py",
+        "kokorog2p/de/g2p.py",
+        "kokorog2p/de/lexicon.py",
+        "kokorog2p/en/phoneme_codec.py",
+        "kokorog2p/hi/g2p.py",
+        "kokorog2p/kk/g2p.py",
+        "kokorog2p/lexicons/lexphon_backend.py",
+        "kokorog2p/lexicons/runtime.py",
+        "kokorog2p/pt/g2p.py",
+        "kokorog2p/ru/g2p.py",
+        "kokorog2p/stress.py",
+        "kokorog2p/sv/g2p.py",
+        "kokorog2p/th/g2p.py",
+        "kokorog2p/vi/__init__.py",
+        "kokorog2p/vi/g2p.py"
+      ],
+      "sha": "e5ab48d0767b7e2f9e27a637641d604760312283",
+      "short_sha": "e5ab48d",
+      "source_ref": "git:e5ab48d0767b7e2f9e27a637641d604760312283"
+    }
+  ],
+  "git_base_ref": "fbd7a63dee2e770e7f5f9e6b54ce5ba49a612d2e",
+  "git_base_sha": "fbd7a63dee2e770e7f5f9e6b54ce5ba49a612d2e",
+  "git_head_ref": "e5ab48d0767b7e2f9e27a637641d604760312283",
+  "git_head_sha": "e5ab48d0767b7e2f9e27a637641d604760312283",
+  "git_object_format": "sha1",
+  "include_merges": "nontrivial",
+  "object_type": "git_evidence_manifest",
+  "release_version": "0.9.22",
+  "schema_version": 1
+}

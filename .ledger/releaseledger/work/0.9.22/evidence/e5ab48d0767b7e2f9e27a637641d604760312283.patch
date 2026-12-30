@@ -1,0 +1,424 @@
+ kokorog2p/__init__.py                 |  6 +++---
+ kokorog2p/backends/espeak/backend.py  | 10 ++++++++--
+ kokorog2p/de/g2p.py                   |  2 +-
+ kokorog2p/de/lexicon.py               |  5 +++--
+ kokorog2p/en/phoneme_codec.py         |  1 +
+ kokorog2p/hi/g2p.py                   |  2 +-
+ kokorog2p/kk/g2p.py                   |  2 +-
+ kokorog2p/lexicons/lexphon_backend.py |  6 ++++--
+ kokorog2p/lexicons/runtime.py         |  8 +++++---
+ kokorog2p/pt/g2p.py                   |  8 ++++----
+ kokorog2p/ru/g2p.py                   |  4 +++-
+ kokorog2p/stress.py                   |  5 +++--
+ kokorog2p/sv/g2p.py                   |  4 ++--
+ kokorog2p/th/g2p.py                   | 17 +++++++++--------
+ kokorog2p/vi/__init__.py              |  4 +++-
+ kokorog2p/vi/g2p.py                   |  8 +++++---
+ 16 files changed, 56 insertions(+), 36 deletions(-)
+
+diff --git a/kokorog2p/__init__.py b/kokorog2p/__init__.py
+index 1fc050c..e401194 100644
+--- a/kokorog2p/__init__.py
++++ b/kokorog2p/__init__.py
+@@ -431,7 +431,7 @@ def get_g2p(  # noqa: C901
+             if key in {"accentuator", "engine", "store"} and not isinstance(
+                 value, str | int | float | bool | type(None)
+             ):
+-                value_key = (type(value).__qualname__, id(value))
++                value_key: object = (type(value).__qualname__, id(value))
+             else:
+                 value_key = _stable_repr(value)
+             kwargs_items.append((key, value_key))
+@@ -1020,7 +1020,7 @@ def phonemize_prepared(
+ def phonemes(*args: Any, **kwargs: Any) -> str:
+     """Get phoneme string from text using phonemize()."""
+     return (
+-        phonemize(*args, **kwargs, return_phonemes=True, return_ids=False).phonemes
++        phonemize(*args, **kwargs, return_phonemes=True, return_ids=False).phonemes  # type: ignore[misc]
+         or ""
+     )
+
+@@ -1028,7 +1028,7 @@ def phonemes(*args: Any, **kwargs: Any) -> str:
+ def phoneme_ids(*args: Any, **kwargs: Any) -> list[int]:
+     """Get token IDs from text using phonemize()."""
+     return (
+-        phonemize(*args, **kwargs, return_phonemes=False, return_ids=True).token_ids
++        phonemize(*args, **kwargs, return_phonemes=False, return_ids=True).token_ids  # type: ignore[misc]
+         or []
+     )
+
+diff --git a/kokorog2p/backends/espeak/backend.py b/kokorog2p/backends/espeak/backend.py
+index e76ab41..464be91 100644
+--- a/kokorog2p/backends/espeak/backend.py
++++ b/kokorog2p/backends/espeak/backend.py
+@@ -8,12 +8,18 @@ import re
+ from collections.abc import Sequence
+ from dataclasses import dataclass
+ from pathlib import Path
+-from typing import Any, Literal
++from typing import Any, Literal, TypedDict
+
+ from espeakng_runtime import EspeakRuntime, RuntimeInfo
+
+ from kokorog2p.phonemes import from_espeak, strip_espeak_language_markers
+
++
++class _RawOptions(TypedDict):
++    separator: str | None
++    use_tie: bool
++    tie_char: str
++
+ logger = logging.getLogger(__name__)
+
+
+@@ -159,7 +165,7 @@ class EspeakBackend:
+         text = re.sub(r"([.,;:!?])(?=\w)", r"\1 ", text)
+         return text.replace(apos_protect, "'").replace(hyphen_protect, "-").strip()
+
+-    def _raw_options(self) -> dict[str, object]:
++    def _raw_options(self) -> _RawOptions:
+         use_tie = self.tie == "^"
+         return {
+             "separator": None if use_tie else "_",
+diff --git a/kokorog2p/de/g2p.py b/kokorog2p/de/g2p.py
+index 0a38d36..dd03e79 100644
+--- a/kokorog2p/de/g2p.py
++++ b/kokorog2p/de/g2p.py
+@@ -1001,7 +1001,7 @@ class GermanG2P(G2PBase):
+         """
+         if self._lexicon is None:
+             return None
+-        value = self._lexicon.lookup(word, tag)
++        value: Any = self._lexicon.lookup(word, tag)
+         if isinstance(value, str):
+             return self._decode_ipa_pronunciation(value)
+         if value is None or not value.known or value.pronunciation is None:
+diff --git a/kokorog2p/de/lexicon.py b/kokorog2p/de/lexicon.py
+index 27850be..dd33b62 100644
+--- a/kokorog2p/de/lexicon.py
++++ b/kokorog2p/de/lexicon.py
+@@ -3,6 +3,7 @@
+ from __future__ import annotations
+
+ from collections.abc import Sequence
++from typing import Any
+
+ from lexphon import DataStore, PronunciationToken
+
+@@ -35,7 +36,7 @@ class GermanLexicon:
+         self, word: str, tag: str | None = None
+     ) -> PronunciationToken | None:
+         """Return the structured selected Lexphon result for a word."""
+-        lookup = getattr(self._backend, "lookup_lexicon_token", None)
++        lookup: Any = getattr(self._backend, "lookup_lexicon_token", None)
+         if lookup is None:
+             lookup = getattr(self._backend, "lookup_token", self._backend.lookup)
+         return lookup(word, _normalize_german_lexicon_tag(tag))
+@@ -58,7 +59,7 @@ class GermanLexicon:
+
+     def lookup(self, word: str, tag: str | None = None) -> str | None:
+         """Look up a word using Lexphon's ordered layers and German tag mapping."""
+-        value = self.lookup_token(word, tag)
++        value: Any = self.lookup_token(word, tag)
+         if isinstance(value, str):
+             phonemes = value
+         else:
+diff --git a/kokorog2p/en/phoneme_codec.py b/kokorog2p/en/phoneme_codec.py
+index 64bb557..6da9b1c 100644
+--- a/kokorog2p/en/phoneme_codec.py
++++ b/kokorog2p/en/phoneme_codec.py
+@@ -83,6 +83,7 @@ def select_source_value(
+     value: object, tag: str | None = None
+ ) -> tuple[str | None, str | None]:
+     """Select a scalar pronunciation and its selector from a stored value."""
++    values: tuple[tuple[object, object], ...] | None
+     if isinstance(value, Mapping):
+         values = tuple(value.items())
+     else:
+diff --git a/kokorog2p/hi/g2p.py b/kokorog2p/hi/g2p.py
+index e0a32a1..9541051 100644
+--- a/kokorog2p/hi/g2p.py
++++ b/kokorog2p/hi/g2p.py
+@@ -49,7 +49,7 @@ class HindiG2P(EspeakOnlyG2P):
+         """Verify that the eSpeak-NG installation exposes voice hi."""
+         if self._espeak_backend is None:
+             raise RuntimeError("Backend not initialized")
+-        try:
++        try:  # type: ignore[unreachable]
+             raw = self._espeak_backend.phonemize(
+                 self._validation_text(), convert_to_kokoro=False
+             )
+diff --git a/kokorog2p/kk/g2p.py b/kokorog2p/kk/g2p.py
+index 88f374c..d82e355 100644
+--- a/kokorog2p/kk/g2p.py
++++ b/kokorog2p/kk/g2p.py
+@@ -45,7 +45,7 @@ class KazakhG2P(EspeakOnlyG2P):
+         """Verify that the configured eSpeak-NG installation exposes voice kk."""
+         if self._espeak_backend is None:
+             raise RuntimeError("Backend not initialized")
+-        try:
++        try:  # type: ignore[unreachable]
+             raw = self._espeak_backend.phonemize(
+                 self._validation_text(), convert_to_kokoro=False
+             )
+diff --git a/kokorog2p/lexicons/lexphon_backend.py b/kokorog2p/lexicons/lexphon_backend.py
+index 70ca7d0..4ab075f 100644
+--- a/kokorog2p/lexicons/lexphon_backend.py
++++ b/kokorog2p/lexicons/lexphon_backend.py
+@@ -9,7 +9,7 @@ from lexphon.profiles import LanguageProfile, ProfileRegistry
+
+ from kokorog2p.base import FallbackProvider
+ from kokorog2p.language_codes import normalize_language_code
+-from kokorog2p.lexicons.evidence import evidence_from_lexphon_token
++from kokorog2p.lexicons.evidence import LexiconEvidence, evidence_from_lexphon_token
+ from kokorog2p.lexicons.registry import get_lexicon_spec
+
+
+@@ -172,7 +172,9 @@ class LexphonBackend:
+             else engine.lookup_prefixes(text, position=position, tag=tag)
+         )
+
+-    def lexicon_evidence(self, word: str, tag: str | None = None):
++    def lexicon_evidence(
++        self, word: str, tag: str | None = None
++    ) -> LexiconEvidence | None:
+         """Return evidence from selected Lexphon layers without fallback."""
+         token = self.lookup_lexicon_token(word, tag)
+         return evidence_from_lexphon_token(
+diff --git a/kokorog2p/lexicons/runtime.py b/kokorog2p/lexicons/runtime.py
+index 2d2e404..1b5199e 100644
+--- a/kokorog2p/lexicons/runtime.py
++++ b/kokorog2p/lexicons/runtime.py
+@@ -54,7 +54,7 @@ _RESOURCE_LOCK = RLock()
+ _RESOURCE_CACHE: dict[tuple[str, ...], _SharedLexiconResource] = {}
+ _RESOURCE_HITS = 0
+ _RESOURCE_MISSES = 0
+-_ResourceCacheInfo = namedtuple("ResourceCacheInfo", "hits misses maxsize currsize")
++_ResourceCacheInfo = namedtuple("_ResourceCacheInfo", "hits misses maxsize currsize")
+
+
+ def _store_key(store: DataStore) -> str:
+@@ -259,7 +259,9 @@ def _acquire_resource(spec: LexiconSpec, store: DataStore) -> _SharedLexiconReso
+         if expected != content_sha256:
+             raise ValueError(f"installed lexicon asset hash mismatch for {spec.id}")
+
+-    key_parts = ("lexphon", _store_key(store), spec.id, str(path), content_sha256)
++    key_parts: tuple[str, ...] = (
++        "lexphon", _store_key(store), spec.id, str(path), content_sha256
++    )
+     if spec.name == "gold-expanded":
+         try:
+             baseline_path = store.path("en-us:gold")
+@@ -585,7 +587,7 @@ class SelectedLexicons:
+                 seen.add(duplicate_key)
+                 resources.append(resource)
+                 layer_records.append(
+-                    g2lex.LexiconLayer(key, resource.mapping, metadata)
++                    g2lex.LexiconLayer(key, resource.mapping, metadata)  # type: ignore[arg-type]
+                 )
+                 self._layers[key] = resource.mapping
+                 rating = metadata.get("rating")
+diff --git a/kokorog2p/pt/g2p.py b/kokorog2p/pt/g2p.py
+index 8dfefd4..811311b 100644
+--- a/kokorog2p/pt/g2p.py
++++ b/kokorog2p/pt/g2p.py
+@@ -23,7 +23,7 @@ import unicodedata
+ from collections.abc import Sequence
+ from typing import Final
+
+-from lexphon import LexiconNotInstalledError
++from lexphon import DataStore, LexiconNotInstalledError
+
+ from kokorog2p._optional import load_spacy_model
+ from kokorog2p.base import G2PBase
+@@ -100,7 +100,7 @@ class PortugueseG2P(G2PBase):
+         affricate_ti_di: bool = True,  # Affricate t/d before i (Brazilian feature)
+         dialect: str = "br",  # "br" for Brazilian, "pt" for European
+         lexicons: Sequence[str] | None = None,
+-        store: object | None = None,
++        store: DataStore | None = None,
+         version: str = "1.0",
+     ) -> None:
+         """Initialize the Portuguese G2P converter.
+@@ -703,8 +703,8 @@ class PortugueseG2P(G2PBase):
+         lexhint = self._lexhint_phonemes(word_lower)
+         if lexhint is not None:
+             self._last_source = "lexicon"
+-            phonemes, self._last_lexicon_id = lexhint
+-            return phonemes
++            lexicon_phonemes, self._last_lexicon_id = lexhint
++            return lexicon_phonemes
+
+         # Convert to lowercase for processing
+         text = word.lower()
+diff --git a/kokorog2p/ru/g2p.py b/kokorog2p/ru/g2p.py
+index 2faba2b..b7c895e 100644
+--- a/kokorog2p/ru/g2p.py
++++ b/kokorog2p/ru/g2p.py
+@@ -8,6 +8,8 @@ from collections.abc import Mapping, Sequence
+ from dataclasses import dataclass
+ from typing import Literal
+
++from lexphon import DataStore
++
+ from kokorog2p.base import G2PBase
+ from kokorog2p.lexicons.evidence import LexiconEvidence
+ from kokorog2p.lexicons.lexphon_backend import LexphonBackend, provider_metadata
+@@ -60,7 +62,7 @@ class RussianG2P(G2PBase):
+         version: str = "1.0",
+         latin_policy: Literal["preserve", "english", "drop"] = "preserve",
+         lexicons: Sequence[str] | None = None,
+-        store: object | None = None,
++        store: DataStore | None = None,
+     ) -> None:
+         normalized = language.lower().replace("_", "-")
+         if normalized not in self.aliases:
+diff --git a/kokorog2p/stress.py b/kokorog2p/stress.py
+index a360451..defd5b8 100644
+--- a/kokorog2p/stress.py
++++ b/kokorog2p/stress.py
+@@ -63,10 +63,11 @@ def apply_stress(
+                 if vowel in vowels:
+                     stress_positions[marker_index] = vowel_index
+                     break
++        reordered: list[tuple[float, str]] = list(indexed)
+         for marker_index, vowel_index in stress_positions.items():
+             _, marker = indexed[marker_index]
+-            indexed[marker_index] = (vowel_index - 0.5, marker)
+-        return "".join(phoneme for _, phoneme in sorted(indexed))
++            reordered[marker_index] = (vowel_index - 0.5, marker)
++        return "".join(phoneme for _, phoneme in sorted(reordered))
+
+     if stress < -1:
+         return phonemes.replace(PRIMARY_STRESS, "").replace(SECONDARY_STRESS, "")
+diff --git a/kokorog2p/sv/g2p.py b/kokorog2p/sv/g2p.py
+index 5bd5cb8..06ec925 100644
+--- a/kokorog2p/sv/g2p.py
++++ b/kokorog2p/sv/g2p.py
+@@ -6,7 +6,7 @@ import unicodedata
+ from collections.abc import Sequence
+ from typing import Any
+
+-from lexphon import ProviderError
++from lexphon import DataStore, ProviderError
+
+ from kokorog2p.base import G2PBase
+ from kokorog2p.lexicons.evidence import LexiconEvidence
+@@ -40,7 +40,7 @@ class SwedishG2P(G2PBase):
+         preserve_stress: bool = True,
+         use_cli: bool = False,
+         lexicons: Sequence[str] | None = None,
+-        store: object | None = None,
++        store: DataStore | None = None,
+         **kwargs: Any,
+     ) -> None:
+         if kwargs:
+diff --git a/kokorog2p/th/g2p.py b/kokorog2p/th/g2p.py
+index 9b1c205..3c8038b 100644
+--- a/kokorog2p/th/g2p.py
++++ b/kokorog2p/th/g2p.py
+@@ -7,7 +7,7 @@ from collections.abc import Sequence
+ from dataclasses import dataclass
+ from typing import Literal
+
+-from lexphon import PronunciationToken
++from lexphon import DataStore, PronunciationToken
+
+ from kokorog2p.base import G2PBase
+ from kokorog2p.lexicons.evidence import LexiconEvidence
+@@ -59,7 +59,7 @@ class ThaiG2P(G2PBase):
+         strict: bool = True,
+         version: str = "1.0",
+         lexicons: Sequence[str] | None = None,
+-        store: object | None = None,
++        store: DataStore | None = None,
+     ) -> None:
+         normalized = language.lower().replace("_", "-")
+         if normalized not in self.aliases:
+@@ -182,26 +182,27 @@ class ThaiG2P(G2PBase):
+             ] = []
+             for token in self._prefixes(source, position):
+                 end = position + len(token.text)
+-                if end > n or paths[end] is None:
++                tail_path = paths[end] if end <= n else None
++                if tail_path is None:
+                     continue
+-                covered, unknown, segments, tie, tail = paths[end]
++                covered, unknown, segment_count, tie, segment_tail = tail_path
+                 choices.append(
+                     (
+                         covered + end - position,
+                         unknown,
+-                        segments + 1,
++                        segment_count + 1,
+                         (-(end - position), *tie),
+-                        (_Segment(position, end, token), *tail),
++                        (_Segment(position, end, token), *segment_tail),
+                     )
+                 )
+             tail = paths[position + 1]
+             assert tail is not None
+-            covered, unknown, segments, tie, rest = tail
++            covered, unknown, segment_count, tie, rest = tail
+             choices.append(
+                 (
+                     covered,
+                     unknown + 1,
+-                    segments + 1,
++                    segment_count + 1,
+                     (0, *tie),
+                     (_Segment(position, position + 1, None), *rest),
+                 )
+diff --git a/kokorog2p/vi/__init__.py b/kokorog2p/vi/__init__.py
+index c7c4ff6..921b463 100644
+--- a/kokorog2p/vi/__init__.py
++++ b/kokorog2p/vi/__init__.py
+@@ -1,5 +1,7 @@
+ """Native Northern Vietnamese G2P frontend."""
+
++from typing import Any
++
+ from .g2p import VietnameseAnalysis, VietnameseG2P
+ from .phonology import Phone
+ from .syllable import (
+@@ -19,7 +21,7 @@ from .unicode import (
+ )
+
+
+-def phonemize_vi(text: str, **kwargs: object) -> str:
++def phonemize_vi(text: str, **kwargs: Any) -> str:
+     """Phonemize Vietnamese text with a fresh native frontend."""
+     return VietnameseG2P(**kwargs).phonemize(text)
+
+diff --git a/kokorog2p/vi/g2p.py b/kokorog2p/vi/g2p.py
+index a150c23..f5e2a5f 100644
+--- a/kokorog2p/vi/g2p.py
++++ b/kokorog2p/vi/g2p.py
+@@ -8,7 +8,7 @@ from dataclasses import dataclass
+ from functools import lru_cache
+ from typing import Any, Literal
+
+-from lexphon import LexiconNotInstalledError
++from lexphon import DataStore, LexiconNotInstalledError
+
+ from kokorog2p.base import G2PBase
+ from kokorog2p.lexicons.evidence import LexiconEvidence
+@@ -85,7 +85,7 @@ class VietnameseG2P(G2PBase):
+         use_goruut_fallback: bool = False,
+         use_cli: bool = False,
+         lexicons: Sequence[str] | None = None,
+-        store: object | None = None,
++        store: DataStore | None = None,
+         **kwargs: Any,
+     ) -> None:
+         if kwargs:
+@@ -120,7 +120,9 @@ class VietnameseG2P(G2PBase):
+         self.lexicons = ("lexhint",) if lexicons is None else tuple(lexicons)
+         self.store = store
+         if self.lexicons:
+-            self._lexphon = LexphonBackend("vi-vn", self.lexicons, store=store)
++            self._lexphon: LexphonBackend | None = LexphonBackend(
++                "vi-vn", self.lexicons, store=store
++            )
+         else:
+             self._lexphon = None

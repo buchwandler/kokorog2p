@@ -1,0 +1,54 @@
+schema: releaseledger.entry-batch.v1
+operation: create
+schema_version: 1
+object_type: release_entry_batch
+release_version: 0.9.22
+git_base_ref: fbd7a63dee2e770e7f5f9e6b54ce5ba49a612d2e
+git_base_sha: fbd7a63dee2e770e7f5f9e6b54ce5ba49a612d2e
+git_head_ref: e5ab48d0767b7e2f9e27a637641d604760312283
+git_head_sha: e5ab48d0767b7e2f9e27a637641d604760312283
+git_object_format: sha1
+include_merges: nontrivial
+entries:
+  - kind: added
+    summary: ""
+    status: draft
+    source_refs:
+      - git:8aa065ac9fc96deac876430ac0b75630b12e6d08
+    paths:
+      - kokorog2p/en/lexicon.py
+      - tests/test_en_gold_expanded_layers.py
+    sources:
+      - git:8aa065ac9fc96deac876430ac0b75630b12e6d08
+    prs: []
+    issues: []
+    contributors:
+      - "@holgern"
+  - kind: internal
+    summary: ""
+    status: draft
+    source_refs:
+      - git:e5ab48d0767b7e2f9e27a637641d604760312283
+    paths:
+      - kokorog2p/__init__.py
+      - kokorog2p/backends/espeak/backend.py
+      - kokorog2p/de/g2p.py
+      - kokorog2p/de/lexicon.py
+      - kokorog2p/en/phoneme_codec.py
+      - kokorog2p/hi/g2p.py
+      - kokorog2p/kk/g2p.py
+      - kokorog2p/lexicons/lexphon_backend.py
+      - kokorog2p/lexicons/runtime.py
+      - kokorog2p/pt/g2p.py
+      - kokorog2p/ru/g2p.py
+      - kokorog2p/stress.py
+      - kokorog2p/sv/g2p.py
+      - kokorog2p/th/g2p.py
+      - kokorog2p/vi/__init__.py
+      - kokorog2p/vi/g2p.py
+    sources:
+      - git:e5ab48d0767b7e2f9e27a637641d604760312283
+    prs: []
+    issues: []
+    contributors:
+      - "@holgern"

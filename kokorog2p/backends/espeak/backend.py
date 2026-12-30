@@ -20,6 +20,7 @@ class _RawOptions(TypedDict):
     use_tie: bool
     tie_char: str
 
+
 logger = logging.getLogger(__name__)
 
 
