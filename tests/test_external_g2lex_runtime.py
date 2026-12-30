@@ -124,17 +124,22 @@ def test_gold_expanded_contract_accepts_replacement_data_version(
     monkeypatch, tmp_path
 ) -> None:
     record = {
-        "id": "unlived-standalone-v1",
+        "id": "unlived-lexical-token-v2",
         "spelling": "unlived",
         "normalized_key": "unlived",
         "phoneme_encoding": "kokoro-v1",
         "kokoro_v1": "ʌnlˈɪvd",
-        "scope": "standalone",
+        "scope": "lexical_token",
+        "scope_definition": (
+            "one lexical token after consumer tokenization, whether standalone or "
+            "in sentence context; does not override an exact baseline entry"
+        ),
         "selectors": [],
-        "review_status": "reviewed_for_standalone_scope_only",
+        "evidence": "owner-confirmed regression contexts",
+        "review_status": "owner_confirmed_lexical_token_scope",
         "overrides_exact_baseline": False,
     }
-    exception_body = {"schema_version": 1, "records": [record]}
+    exception_body = {"schema_version": 2, "records": [record]}
     exception_hash = hashlib.sha256(
         json.dumps(
             exception_body, ensure_ascii=False, sort_keys=True, separators=(",", ":")
@@ -145,7 +150,7 @@ def test_gold_expanded_contract_accepts_replacement_data_version(
         "schema_version": 1,
         "asset_role": "generated-only",
         "phoneme_encoding": "kokoro-v1",
-        "minimum_consumer_version": "0.9.20",
+        "minimum_consumer_version": "0.9.21",
         "generated": {
             "asset_id": "en-us:gold-expanded",
             "entry_count": 1,
@@ -157,7 +162,7 @@ def test_gold_expanded_contract_accepts_replacement_data_version(
             "logical_sha256": "b" * 64,
         },
         "reviewed_exception_payload": {
-            "schema_version": 1,
+            "schema_version": 2,
             "records": [record],
             "sha256": exception_hash,
         },
@@ -180,7 +185,7 @@ def test_gold_expanded_contract_accepts_replacement_data_version(
             "data_version": "data-2026.12.20",
         }
     )
-    monkeypatch.setattr(runtime.importlib.metadata, "version", lambda _: "0.9.20")
+    monkeypatch.setattr(runtime.importlib.metadata, "version", lambda _: "0.9.21")
     monkeypatch.setattr(runtime.g2lex, "open", lambda path: baseline)
 
     validated = runtime._validate_gold_expanded_contract(
@@ -189,5 +194,12 @@ def test_gold_expanded_contract_accepts_replacement_data_version(
         expanded,
     )
 
-    assert validated["minimum_consumer_version"] == "0.9.20"
+    assert validated["minimum_consumer_version"] == "0.9.21"
     assert baseline.closed
+    monkeypatch.setattr(runtime.importlib.metadata, "version", lambda _: "0.9.20")
+    with pytest.raises(ValueError, match="requires KokoroG2P >= 0.9.21"):
+        runtime._validate_gold_expanded_contract(
+            get_lexicon_spec("en-us", "gold-expanded"),
+            FakeStore(tmp_path),
+            expanded,
+        )

@@ -63,7 +63,16 @@ def test_released_en_us_gold_expanded_uses_layered_v2_or_rejects_v1() -> None:
             assert standalone.source == "reviewed-exception"
 
             contextual = lexicon.resolve("unlived", standalone=False)
-            assert contextual.source == "baseline-derivation"
+            if (
+                contract.get("reviewed_exception_payload", {})
+                .get("records", [{}])[0]
+                .get("scope")
+                == "lexical_token"
+            ):
+                assert contextual.phonemes == "ʌnlˈɪvd"
+                assert contextual.source == "reviewed-exception"
+            else:
+                assert contextual.source == "baseline-derivation"
         finally:
             lexicon.close()
     finally:

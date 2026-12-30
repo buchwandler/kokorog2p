@@ -35,7 +35,7 @@ The latest public expanded release before layered replacement is `data-2026.12.2
 is an immutable combined v1 artifact. This v2-aware consumer intentionally rejects that
 old payload instead of interpreting it as a generated-only layer. A future release will
 replace the same public ID with a v2 generated-only layer and the separate `en-us:gold`
-baseline; the manifest declares minimum KokoroG2P `0.9.20`. The v2 candidate is not yet
+baseline; the manifest declares minimum KokoroG2P `0.9.21`. The v2 candidate is not yet
 published. Do not mix the v2 consumer with the historical v1 expanded asset or treat
 prior quality and licensing statuses as approvals for v2.
 
