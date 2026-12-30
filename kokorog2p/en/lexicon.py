@@ -897,9 +897,10 @@ class Lexicon:
                 )
 
         if self._generated_lexicon is not None:
-            generated_hit = self._generated_lexicon.lookup_hit(word)
+            generated_word = word.lower()
+            generated_hit = self._generated_lexicon.lookup_hit(generated_word)
             generated_ps, generated_rating = self._generated_lexicon.lookup(
-                word, tag, stress, ctx
+                generated_word, tag, stress, ctx
             )
             if generated_ps is not None:
                 return LexiconResolution(

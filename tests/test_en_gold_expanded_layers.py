@@ -229,6 +229,22 @@ def test_explicit_named_source_precedes_generated_layer(monkeypatch: Any) -> Non
         lexicon.close()
 
 
+def test_generated_layer_lookup_normalizes_case(monkeypatch: Any) -> None:
+    _install_sources(
+        monkeypatch,
+        {
+            "gold": {},
+            "gold-expanded": {"an'gaafaru": "ˈæŋɡɑfˌɑɹɹu"},
+        },
+    )
+    lexicon = Lexicon()
+    try:
+        resolved = lexicon.resolve("An'gaafaru")
+        assert resolved.phonemes == "ˈæŋɡɑfˌɑɹɹu"
+        assert resolved.source == "generated-entry"
+    finally:
+        lexicon.close()
+
 def test_g2p_records_reviewed_exception_in_standalone_and_sentence_contexts(
     monkeypatch: Any,
 ) -> None:
