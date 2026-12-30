@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any, Literal
 
-from lexphon import LexiconNotInstalledError
+from lexphon import DataStore, LexiconNotInstalledError
 
 from kokorog2p.base import G2PBase
 from kokorog2p.lexicons.evidence import LexiconEvidence
@@ -85,7 +85,7 @@ class VietnameseG2P(G2PBase):
         use_goruut_fallback: bool = False,
         use_cli: bool = False,
         lexicons: Sequence[str] | None = None,
-        store: object | None = None,
+        store: DataStore | None = None,
         **kwargs: Any,
     ) -> None:
         if kwargs:
@@ -120,7 +120,9 @@ class VietnameseG2P(G2PBase):
         self.lexicons = ("lexhint",) if lexicons is None else tuple(lexicons)
         self.store = store
         if self.lexicons:
-            self._lexphon = LexphonBackend("vi-vn", self.lexicons, store=store)
+            self._lexphon: LexphonBackend | None = LexphonBackend(
+                "vi-vn", self.lexicons, store=store
+            )
         else:
             self._lexphon = None
 

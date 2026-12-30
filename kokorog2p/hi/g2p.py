@@ -49,7 +49,7 @@ class HindiG2P(EspeakOnlyG2P):
         """Verify that the eSpeak-NG installation exposes voice hi."""
         if self._espeak_backend is None:
             raise RuntimeError("Backend not initialized")
-        try:
+        try:  # type: ignore[unreachable]
             raw = self._espeak_backend.phonemize(
                 self._validation_text(), convert_to_kokoro=False
             )

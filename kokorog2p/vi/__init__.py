@@ -1,5 +1,7 @@
 """Native Northern Vietnamese G2P frontend."""
 
+from typing import Any
+
 from .g2p import VietnameseAnalysis, VietnameseG2P
 from .phonology import Phone
 from .syllable import (
@@ -19,7 +21,7 @@ from .unicode import (
 )
 
 
-def phonemize_vi(text: str, **kwargs: object) -> str:
+def phonemize_vi(text: str, **kwargs: Any) -> str:
     """Phonemize Vietnamese text with a fresh native frontend."""
     return VietnameseG2P(**kwargs).phonemize(text)
 

@@ -54,7 +54,7 @@ _RESOURCE_LOCK = RLock()
 _RESOURCE_CACHE: dict[tuple[str, ...], _SharedLexiconResource] = {}
 _RESOURCE_HITS = 0
 _RESOURCE_MISSES = 0
-_ResourceCacheInfo = namedtuple("ResourceCacheInfo", "hits misses maxsize currsize")
+_ResourceCacheInfo = namedtuple("_ResourceCacheInfo", "hits misses maxsize currsize")
 
 
 def _store_key(store: DataStore) -> str:
@@ -259,7 +259,9 @@ def _acquire_resource(spec: LexiconSpec, store: DataStore) -> _SharedLexiconReso
         if expected != content_sha256:
             raise ValueError(f"installed lexicon asset hash mismatch for {spec.id}")
 
-    key_parts = ("lexphon", _store_key(store), spec.id, str(path), content_sha256)
+    key_parts: tuple[str, ...] = (
+        "lexphon", _store_key(store), spec.id, str(path), content_sha256
+    )
     if spec.name == "gold-expanded":
         try:
             baseline_path = store.path("en-us:gold")
@@ -585,7 +587,7 @@ class SelectedLexicons:
                 seen.add(duplicate_key)
                 resources.append(resource)
                 layer_records.append(
-                    g2lex.LexiconLayer(key, resource.mapping, metadata)
+                    g2lex.LexiconLayer(key, resource.mapping, metadata)  # type: ignore[arg-type]
                 )
                 self._layers[key] = resource.mapping
                 rating = metadata.get("rating")

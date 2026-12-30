@@ -6,7 +6,7 @@ import unicodedata
 from collections.abc import Sequence
 from typing import Any
 
-from lexphon import ProviderError
+from lexphon import DataStore, ProviderError
 
 from kokorog2p.base import G2PBase
 from kokorog2p.lexicons.evidence import LexiconEvidence
@@ -40,7 +40,7 @@ class SwedishG2P(G2PBase):
         preserve_stress: bool = True,
         use_cli: bool = False,
         lexicons: Sequence[str] | None = None,
-        store: object | None = None,
+        store: DataStore | None = None,
         **kwargs: Any,
     ) -> None:
         if kwargs:

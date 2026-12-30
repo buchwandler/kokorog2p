@@ -8,6 +8,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
+from lexphon import DataStore
+
 from kokorog2p.base import G2PBase
 from kokorog2p.lexicons.evidence import LexiconEvidence
 from kokorog2p.lexicons.lexphon_backend import LexphonBackend, provider_metadata
@@ -60,7 +62,7 @@ class RussianG2P(G2PBase):
         version: str = "1.0",
         latin_policy: Literal["preserve", "english", "drop"] = "preserve",
         lexicons: Sequence[str] | None = None,
-        store: object | None = None,
+        store: DataStore | None = None,
     ) -> None:
         normalized = language.lower().replace("_", "-")
         if normalized not in self.aliases:

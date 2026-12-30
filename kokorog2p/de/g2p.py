@@ -1001,7 +1001,7 @@ class GermanG2P(G2PBase):
         """
         if self._lexicon is None:
             return None
-        value = self._lexicon.lookup(word, tag)
+        value: Any = self._lexicon.lookup(word, tag)
         if isinstance(value, str):
             return self._decode_ipa_pronunciation(value)
         if value is None or not value.known or value.pronunciation is None:

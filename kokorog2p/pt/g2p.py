@@ -23,7 +23,7 @@ import unicodedata
 from collections.abc import Sequence
 from typing import Final
 
-from lexphon import LexiconNotInstalledError
+from lexphon import DataStore, LexiconNotInstalledError
 
 from kokorog2p._optional import load_spacy_model
 from kokorog2p.base import G2PBase
@@ -100,7 +100,7 @@ class PortugueseG2P(G2PBase):
         affricate_ti_di: bool = True,  # Affricate t/d before i (Brazilian feature)
         dialect: str = "br",  # "br" for Brazilian, "pt" for European
         lexicons: Sequence[str] | None = None,
-        store: object | None = None,
+        store: DataStore | None = None,
         version: str = "1.0",
     ) -> None:
         """Initialize the Portuguese G2P converter.
@@ -703,8 +703,8 @@ class PortugueseG2P(G2PBase):
         lexhint = self._lexhint_phonemes(word_lower)
         if lexhint is not None:
             self._last_source = "lexicon"
-            phonemes, self._last_lexicon_id = lexhint
-            return phonemes
+            lexicon_phonemes, self._last_lexicon_id = lexhint
+            return lexicon_phonemes
 
         # Convert to lowercase for processing
         text = word.lower()

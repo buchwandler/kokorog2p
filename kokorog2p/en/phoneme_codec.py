@@ -83,6 +83,7 @@ def select_source_value(
     value: object, tag: str | None = None
 ) -> tuple[str | None, str | None]:
     """Select a scalar pronunciation and its selector from a stored value."""
+    values: tuple[tuple[object, object], ...] | None
     if isinstance(value, Mapping):
         values = tuple(value.items())
     else:

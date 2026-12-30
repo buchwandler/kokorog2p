@@ -9,7 +9,7 @@ from lexphon.profiles import LanguageProfile, ProfileRegistry
 
 from kokorog2p.base import FallbackProvider
 from kokorog2p.language_codes import normalize_language_code
-from kokorog2p.lexicons.evidence import evidence_from_lexphon_token
+from kokorog2p.lexicons.evidence import LexiconEvidence, evidence_from_lexphon_token
 from kokorog2p.lexicons.registry import get_lexicon_spec
 
 
@@ -172,7 +172,9 @@ class LexphonBackend:
             else engine.lookup_prefixes(text, position=position, tag=tag)
         )
 
-    def lexicon_evidence(self, word: str, tag: str | None = None):
+    def lexicon_evidence(
+        self, word: str, tag: str | None = None
+    ) -> LexiconEvidence | None:
         """Return evidence from selected Lexphon layers without fallback."""
         token = self.lookup_lexicon_token(word, tag)
         return evidence_from_lexphon_token(

@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
-from lexphon import PronunciationToken
+from lexphon import DataStore, PronunciationToken
 
 from kokorog2p.base import G2PBase
 from kokorog2p.lexicons.evidence import LexiconEvidence
@@ -59,7 +59,7 @@ class ThaiG2P(G2PBase):
         strict: bool = True,
         version: str = "1.0",
         lexicons: Sequence[str] | None = None,
-        store: object | None = None,
+        store: DataStore | None = None,
     ) -> None:
         normalized = language.lower().replace("_", "-")
         if normalized not in self.aliases:
@@ -182,26 +182,27 @@ class ThaiG2P(G2PBase):
             ] = []
             for token in self._prefixes(source, position):
                 end = position + len(token.text)
-                if end > n or paths[end] is None:
+                tail_path = paths[end] if end <= n else None
+                if tail_path is None:
                     continue
-                covered, unknown, segments, tie, tail = paths[end]
+                covered, unknown, segment_count, tie, segment_tail = tail_path
                 choices.append(
                     (
                         covered + end - position,
                         unknown,
-                        segments + 1,
+                        segment_count + 1,
                         (-(end - position), *tie),
-                        (_Segment(position, end, token), *tail),
+                        (_Segment(position, end, token), *segment_tail),
                     )
                 )
             tail = paths[position + 1]
             assert tail is not None
-            covered, unknown, segments, tie, rest = tail
+            covered, unknown, segment_count, tie, rest = tail
             choices.append(
                 (
                     covered,
                     unknown + 1,
-                    segments + 1,
+                    segment_count + 1,
                     (0, *tie),
                     (_Segment(position, position + 1, None), *rest),
                 )

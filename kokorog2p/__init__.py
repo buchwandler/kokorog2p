@@ -431,7 +431,7 @@ def get_g2p(  # noqa: C901
             if key in {"accentuator", "engine", "store"} and not isinstance(
                 value, str | int | float | bool | type(None)
             ):
-                value_key = (type(value).__qualname__, id(value))
+                value_key: object = (type(value).__qualname__, id(value))
             else:
                 value_key = _stable_repr(value)
             kwargs_items.append((key, value_key))
@@ -1020,7 +1020,7 @@ def phonemize_prepared(
 def phonemes(*args: Any, **kwargs: Any) -> str:
     """Get phoneme string from text using phonemize()."""
     return (
-        phonemize(*args, **kwargs, return_phonemes=True, return_ids=False).phonemes
+        phonemize(*args, **kwargs, return_phonemes=True, return_ids=False).phonemes  # type: ignore[misc]
         or ""
     )
 
@@ -1028,7 +1028,7 @@ def phonemes(*args: Any, **kwargs: Any) -> str:
 def phoneme_ids(*args: Any, **kwargs: Any) -> list[int]:
     """Get token IDs from text using phonemize()."""
     return (
-        phonemize(*args, **kwargs, return_phonemes=False, return_ids=True).token_ids
+        phonemize(*args, **kwargs, return_phonemes=False, return_ids=True).token_ids  # type: ignore[misc]
         or []
     )
 

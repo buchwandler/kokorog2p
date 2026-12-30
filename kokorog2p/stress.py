@@ -63,10 +63,11 @@ def apply_stress(
                 if vowel in vowels:
                     stress_positions[marker_index] = vowel_index
                     break
+        reordered: list[tuple[float, str]] = list(indexed)
         for marker_index, vowel_index in stress_positions.items():
             _, marker = indexed[marker_index]
-            indexed[marker_index] = (vowel_index - 0.5, marker)
-        return "".join(phoneme for _, phoneme in sorted(indexed))
+            reordered[marker_index] = (vowel_index - 0.5, marker)
+        return "".join(phoneme for _, phoneme in sorted(reordered))
 
     if stress < -1:
         return phonemes.replace(PRIMARY_STRESS, "").replace(SECONDARY_STRESS, "")

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import Any
 
 from lexphon import DataStore, PronunciationToken
 
@@ -35,7 +36,7 @@ class GermanLexicon:
         self, word: str, tag: str | None = None
     ) -> PronunciationToken | None:
         """Return the structured selected Lexphon result for a word."""
-        lookup = getattr(self._backend, "lookup_lexicon_token", None)
+        lookup: Any = getattr(self._backend, "lookup_lexicon_token", None)
         if lookup is None:
             lookup = getattr(self._backend, "lookup_token", self._backend.lookup)
         return lookup(word, _normalize_german_lexicon_tag(tag))
@@ -58,7 +59,7 @@ class GermanLexicon:
 
     def lookup(self, word: str, tag: str | None = None) -> str | None:
         """Look up a word using Lexphon's ordered layers and German tag mapping."""
-        value = self.lookup_token(word, tag)
+        value: Any = self.lookup_token(word, tag)
         if isinstance(value, str):
             phonemes = value
         else:

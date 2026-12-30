@@ -8,11 +8,17 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, TypedDict
 
 from espeakng_runtime import EspeakRuntime, RuntimeInfo
 
 from kokorog2p.phonemes import from_espeak, strip_espeak_language_markers
+
+
+class _RawOptions(TypedDict):
+    separator: str | None
+    use_tie: bool
+    tie_char: str
 
 logger = logging.getLogger(__name__)
 
@@ -159,7 +165,7 @@ class EspeakBackend:
         text = re.sub(r"([.,;:!?])(?=\w)", r"\1 ", text)
         return text.replace(apos_protect, "'").replace(hyphen_protect, "-").strip()
 
-    def _raw_options(self) -> dict[str, object]:
+    def _raw_options(self) -> _RawOptions:
         use_tie = self.tie == "^"
         return {
             "separator": None if use_tie else "_",
