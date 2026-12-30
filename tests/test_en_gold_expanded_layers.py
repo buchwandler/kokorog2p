@@ -256,6 +256,7 @@ def test_g2p_records_reviewed_exception_in_standalone_and_sentence_contexts(
     finally:
         g2p.lexicon.close()
 
+
 @pytest.mark.integration
 @pytest.mark.skipif(
     not os.environ.get("KOKOROG2P_EN_US_GOLD_EXPANDED_CANDIDATE_PATH"),

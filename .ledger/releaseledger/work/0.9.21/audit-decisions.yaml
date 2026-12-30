@@ -1,0 +1,22 @@
+rows:
+  - sha: 500d4db486c2c84bdf9396d23abc8b686c72400b
+    inspected: true
+    inspected_paths:
+      - docs/en-us-gold-expanded-v2.md
+      - docs/en/PROVENANCE.md
+      - docs/lexicons.md
+      - kokorog2p/en/lexicon.py
+      - kokorog2p/lexicons/runtime.py
+      - tests/test_en_gold_expanded_layers.py
+      - tests/test_en_gold_expanded_release.py
+      - tests/test_external_g2lex_runtime.py
+    observed_behavior:
+      "Reviewed exceptions support lexical-token scope in sentences while preserving
+      baseline precedence and legacy standalone payloads; the candidate requires
+      consumer 0.9.21."
+    public_impact: public
+    decision: accepted
+    target_entry_key: null
+    target_entry_id: null
+    notes: ""
+    stale: false

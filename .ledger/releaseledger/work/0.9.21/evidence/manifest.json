@@ -1,0 +1,33 @@
+{
+  "candidate_count": 1,
+  "candidates": [
+    {
+      "additions": 105,
+      "deletions": 51,
+      "patch_file": "500d4db486c2c84bdf9396d23abc8b686c72400b.patch",
+      "patch_sha256": "cd024088e35dfdb1353ab46d72e4c3cf24ef97372581b5f64c22fd60a7d4f886",
+      "paths": [
+        "docs/en-us-gold-expanded-v2.md",
+        "docs/en/PROVENANCE.md",
+        "docs/lexicons.md",
+        "kokorog2p/en/lexicon.py",
+        "kokorog2p/lexicons/runtime.py",
+        "tests/test_en_gold_expanded_layers.py",
+        "tests/test_en_gold_expanded_release.py",
+        "tests/test_external_g2lex_runtime.py"
+      ],
+      "sha": "500d4db486c2c84bdf9396d23abc8b686c72400b",
+      "short_sha": "500d4db",
+      "source_ref": "git:500d4db486c2c84bdf9396d23abc8b686c72400b"
+    }
+  ],
+  "git_base_ref": "981e01c366d4fa70b2f97bc6ced50fce4bbf30cd",
+  "git_base_sha": "981e01c366d4fa70b2f97bc6ced50fce4bbf30cd",
+  "git_head_ref": "44224fb9c38c4e2b738ca0cbdc329c2aaab66279",
+  "git_head_sha": "44224fb9c38c4e2b738ca0cbdc329c2aaab66279",
+  "git_object_format": "sha1",
+  "include_merges": "nontrivial",
+  "object_type": "git_evidence_manifest",
+  "release_version": "0.9.21",
+  "schema_version": 1
+}

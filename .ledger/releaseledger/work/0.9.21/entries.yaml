@@ -1,0 +1,36 @@
+schema: releaseledger.entry-batch.v1
+operation: create
+schema_version: 1
+object_type: release_entry_batch
+release_version: 0.9.21
+git_base_ref: 981e01c366d4fa70b2f97bc6ced50fce4bbf30cd
+git_base_sha: 981e01c366d4fa70b2f97bc6ced50fce4bbf30cd
+git_head_ref: 44224fb9c38c4e2b738ca0cbdc329c2aaab66279
+git_head_sha: 44224fb9c38c4e2b738ca0cbdc329c2aaab66279
+git_object_format: sha1
+include_merges: nontrivial
+entries:
+  - kind: fixed
+    summary:
+      Fixed the reviewed US English pronunciation of unlived in sentence contexts while
+      preserving exact baseline entries
+    status: accepted
+    source_refs:
+      - git:500d4db486c2c84bdf9396d23abc8b686c72400b
+    paths:
+      - docs/en-us-gold-expanded-v2.md
+      - docs/en/PROVENANCE.md
+      - docs/lexicons.md
+      - kokorog2p/en/lexicon.py
+      - kokorog2p/lexicons/runtime.py
+      - tests/test_en_gold_expanded_layers.py
+      - tests/test_en_gold_expanded_release.py
+      - tests/test_external_g2lex_runtime.py
+    sources:
+      - git:500d4db486c2c84bdf9396d23abc8b686c72400b
+    prs:
+      - github:pr-6
+    issues: []
+    contributors:
+      - "@holgern"
+      - "@buchwandler"

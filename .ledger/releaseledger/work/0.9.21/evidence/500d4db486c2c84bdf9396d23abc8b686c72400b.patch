@@ -1,0 +1,355 @@
+ docs/en-us-gold-expanded-v2.md         | 15 +++++------
+ docs/en/PROVENANCE.md                  |  9 ++++---
+ docs/lexicons.md                       |  2 +-
+ kokorog2p/en/lexicon.py                |  7 +++++-
+ kokorog2p/lexicons/runtime.py          | 46 +++++++++++++++++++++++++---------
+ tests/test_en_gold_expanded_layers.py  | 38 +++++++++++++++++-----------
+ tests/test_en_gold_expanded_release.py | 11 +++++++-
+ tests/test_external_g2lex_runtime.py   | 28 +++++++++++++++------
+ 8 files changed, 105 insertions(+), 51 deletions(-)
+
+diff --git a/docs/en-us-gold-expanded-v2.md b/docs/en-us-gold-expanded-v2.md
+index 1c227a7..061c250 100644
+--- a/docs/en-us-gold-expanded-v2.md
++++ b/docs/en-us-gold-expanded-v2.md
+@@ -8,13 +8,14 @@ candidate's.
+
+ Lookup precedence is explicit user overrides and source order, matching reviewed
+ exception, original gold exact/morphology resolution, generated-only entries, then
+-existing fallback. The `unlived` exception is limited to one lexical token after
+-tokenization and never overrides an exact baseline entry. Result metadata distinguishes
+-exception, baseline exact, baseline morphology, generated-layer and fallback resolution.
++existing fallback. The `unlived` exception applies to one lexical token after
++consumer tokenization, whether standalone or in sentence context. It never overrides an
++exact baseline entry. Result metadata distinguishes exception, baseline exact, baseline
++morphology, generated-layer and fallback resolution.
+
+ The manifest binds contract v2, the generated asset, baseline identity,
+ reviewed-exception payload, required pronunciation-provenance sidecar, `kokoro-v1`
+-encoding and minimum consumer version `0.9.20`. Missing or mismatched companions, stale
++encoding and minimum consumer version `0.9.21`. Missing or mismatched companions, stale
+ baseline identity, tampering, unsupported contracts and older consumers fail explicitly.
+ The previous combined v1 asset is not a compatibility layer for this runtime.
+
+@@ -22,8 +23,4 @@ While the published asset remains v1, CI runs the layered-contract and legacy-re
+ tests and reports the full suite as NOT RUN. The broad suite uses the default public ID
+ and cannot run against a combined v1 asset without violating the fail-closed contract.
+ Once the paired v2 data release is installed, CI runs the full suite and quick reference
+-check. The public `data-2026.12.24` artifact remains immutable. The task-0025 v2
+-candidate is not yet published: its generated-word packet is unreviewed and listening,
+-licensing and owner-publication gates remain pending. Do not install a candidate as
+-released data. The producer repository contains the matching layered-contract, migration
+-and release-gate documents under `docs/en-us-gold-expansion/`.
++check. The public `data-2026.12.24` artifact remains immutable. The task-0026 v2 candidate is not published: its quality packet is unreviewed, the 253 selected audio clips are rendered but listening has not run, and licensing and owner-publication gates remain pending. A separate `CD52` model-validity rejection remains unresolved and is not included in the stratified review packet. Do not install a candidate as released data. The producer repository contains the matching layered-contract, migration and release-gate documents under `docs/en-us-gold-expansion/`.
+diff --git a/docs/en/PROVENANCE.md b/docs/en/PROVENANCE.md
+index d5e4149..8581d29 100644
+--- a/docs/en/PROVENANCE.md
++++ b/docs/en/PROVENANCE.md
+@@ -37,13 +37,14 @@ combined v1 artifact. Its release sidecar describes the v1 LexHint inventory and
+ generated eSpeak values; that release's metadata and approvals do not transfer to a v2
+ build.
+
+-Task-0025 prepares a v2 generated-only candidate under the same future public ID,
++Task-0026 continues the v2 generated-only candidate under the same future public ID,
+ layered over a separately installed `en-us:gold` baseline. LexHint supplies spelling
+ inventory only; generated additions use pinned eSpeak-NG and the KokoroG2P converter.
+ The full audit and deterministic review packet are candidate-bound. The packet remains
+-unreviewed, and listening, licensing and publication approvals have not run. In v2,
+-`unlived` is a separate standalone-only reviewed exception, not an approved generated
+-pronunciation.
++unreviewed; 253 selected audio clips have been rendered, but listening, licensing and
++publication approvals have not run. In v2, `unlived` is an owner-confirmed lexical-token
++exception, not an approved generated pronunciation. Its short /ɪ/ pronunciation applies
++in standalone and sentence contexts, without overriding an exact baseline entry.
+
+ The v2 sidecar is gzip JSONL and binds to the generated asset hash. KokoroG2P result
+ metadata identifies the lookup layer and source, while the full per-entry sidecar record
+diff --git a/docs/lexicons.md b/docs/lexicons.md
+index 85713d8..54fb6c0 100644
+--- a/docs/lexicons.md
++++ b/docs/lexicons.md
+@@ -35,7 +35,7 @@ The latest public expanded release before layered replacement is `data-2026.12.2
+ is an immutable combined v1 artifact. This v2-aware consumer intentionally rejects that
+ old payload instead of interpreting it as a generated-only layer. A future release will
+ replace the same public ID with a v2 generated-only layer and the separate `en-us:gold`
+-baseline; the manifest declares minimum KokoroG2P `0.9.20`. The v2 candidate is not yet
++baseline; the manifest declares minimum KokoroG2P `0.9.21`. The v2 candidate is not yet
+ published. Do not mix the v2 consumer with the historical v1 expanded asset or treat
+ prior quality and licensing statuses as approvals for v2.
+
+diff --git a/kokorog2p/en/lexicon.py b/kokorog2p/en/lexicon.py
+index 691b2db..4f7ba90 100644
+--- a/kokorog2p/en/lexicon.py
++++ b/kokorog2p/en/lexicon.py
+@@ -309,12 +309,17 @@ class Lexicon:
+     def _reviewed_exception_hit(
+         self, word: str, *, standalone: bool = True
+     ) -> LexiconHit | None:
+-        if not getattr(self, "_layered_expansion", False) or not standalone:
++        if not getattr(self, "_layered_expansion", False):
+             return None
+         key = unicodedata.normalize("NFKC", word).casefold()
+         record = self._reviewed_exceptions.get(key)
+         if record is None:
+             return None
++        scope = record.get("scope")
++        if scope == "standalone" and not standalone:
++            return None
++        if scope not in {"standalone", "lexical_token"}:
++            return None
+         if self._early_lexicon is not None and any(
+             self._early_lexicon.lookup_hit(candidate) is not None
+             for candidate in (word, key)
+diff --git a/kokorog2p/lexicons/runtime.py b/kokorog2p/lexicons/runtime.py
+index 27d63bc..2d2e404 100644
+--- a/kokorog2p/lexicons/runtime.py
++++ b/kokorog2p/lexicons/runtime.py
+@@ -138,8 +138,11 @@ def _validate_gold_expanded_contract(
+         ).encode("utf-8")
+     ).hexdigest()
+     records = exception_payload.get("records")
++    schema_version = exception_payload.get("schema_version")
++    records = exception_payload.get("records")
+     if (
+-        exception_payload.get("schema_version") != 1
++        type(schema_version) is not int
++        or schema_version not in {1, 2}
+         or exception_payload.get("sha256") != expected_exception_hash
+         or not isinstance(records, list)
+         or len(records) != 1
+@@ -147,17 +150,36 @@ def _validate_gold_expanded_contract(
+     ):
+         raise ValueError("gold-expanded reviewed exception payload is invalid")
+     exception = records[0]
+-    if (
+-        exception.get("id") != "unlived-standalone-v1"
+-        or exception.get("spelling") != "unlived"
+-        or exception.get("normalized_key") != "unlived"
+-        or exception.get("phoneme_encoding") != "kokoro-v1"
+-        or exception.get("kokoro_v1") != "ʌnlˈɪvd"
+-        or exception.get("scope") != "standalone"
+-        or exception.get("selectors") != []
+-        or exception.get("review_status") != "reviewed_for_standalone_scope_only"
+-        or exception.get("overrides_exact_baseline") is not False
+-    ):
++    legacy_exception_valid = schema_version == 1 and (
++        exception.get("id") == "unlived-standalone-v1"
++        and exception.get("spelling") == "unlived"
++        and exception.get("normalized_key") == "unlived"
++        and exception.get("phoneme_encoding") == "kokoro-v1"
++        and exception.get("kokoro_v1") == "ʌnlˈɪvd"
++        and exception.get("scope") == "standalone"
++        and exception.get("selectors") == []
++        and exception.get("review_status") == "reviewed_for_standalone_scope_only"
++        and exception.get("overrides_exact_baseline") is False
++    )
++    lexical_token_exception_valid = schema_version == 2 and (
++        exception.get("id") == "unlived-lexical-token-v2"
++        and exception.get("spelling") == "unlived"
++        and exception.get("normalized_key") == "unlived"
++        and exception.get("phoneme_encoding") == "kokoro-v1"
++        and exception.get("kokoro_v1") == "ʌnlˈɪvd"
++        and exception.get("scope") == "lexical_token"
++        and exception.get("scope_definition")
++        == (
++            "one lexical token after consumer tokenization, whether standalone or "
++            "in sentence context; does not override an exact baseline entry"
++        )
++        and exception.get("selectors") == []
++        and exception.get("review_status") == "owner_confirmed_lexical_token_scope"
++        and isinstance(exception.get("evidence"), str)
++        and bool(exception.get("evidence"))
++        and exception.get("overrides_exact_baseline") is False
++    )
++    if not (legacy_exception_valid or lexical_token_exception_valid):
+         raise ValueError(
+             "gold-expanded reviewed exception is outside its approved scope"
+         )
+diff --git a/tests/test_en_gold_expanded_layers.py b/tests/test_en_gold_expanded_layers.py
+index 5629449..369abbf 100644
+--- a/tests/test_en_gold_expanded_layers.py
++++ b/tests/test_en_gold_expanded_layers.py
+@@ -16,17 +16,26 @@ from kokorog2p.lexicons.registry import FileLexiconSource, NamedLexiconSource
+ from kokorog2p.lexicons.runtime import LexiconHit
+
+ _EXCEPTION = {
+-    "id": "unlived-standalone-v1",
++    "id": "unlived-lexical-token-v2",
+     "spelling": "unlived",
+     "normalized_key": "unlived",
+     "phoneme_encoding": "kokoro-v1",
+     "kokoro_v1": "ʌnlˈɪvd",
+-    "scope": "standalone",
++    "scope": "lexical_token",
++    "scope_definition": (
++        "one lexical token after consumer tokenization, whether standalone or "
++        "in sentence context; does not override an exact baseline entry"
++    ),
+     "selectors": [],
+-    "review_status": "reviewed_for_standalone_scope_only",
++    "evidence": "owner-confirmed regression contexts",
++    "review_status": "owner_confirmed_lexical_token_scope",
+     "overrides_exact_baseline": False,
+ }
+-_EXCEPTION_PAYLOAD = {"sha256": "exception-payload-hash", "records": [_EXCEPTION]}
++_EXCEPTION_PAYLOAD = {
++    "schema_version": 2,
++    "sha256": "exception-payload-hash",
++    "records": [_EXCEPTION],
++}
+
+
+ class FakeSelected:
+@@ -153,8 +162,8 @@ def test_baseline_morphology_and_reviewed_exception_precede_generated_layer(
+         )
+
+         contextual = lexicon.resolve("unlived", standalone=False)
+-        assert contextual.phonemes == "bˈit"
+-        assert contextual.source == "generated-entry"
++        assert contextual.phonemes == "ʌnlˈɪvd"
++        assert contextual.source == "reviewed-exception"
+     finally:
+         lexicon.close()
+
+@@ -220,7 +229,7 @@ def test_explicit_named_source_precedes_generated_layer(monkeypatch: Any) -> Non
+         lexicon.close()
+
+
+-def test_g2p_records_standalone_exception_and_contextual_generated_source(
++def test_g2p_records_reviewed_exception_in_standalone_and_sentence_contexts(
+     monkeypatch: Any,
+ ) -> None:
+     _install_sources(
+@@ -240,15 +249,13 @@ def test_g2p_records_standalone_exception_and_contextual_generated_source(
+             == "en-us:gold-expanded:reviewed-exceptions"
+         )
+
+-        contextual = next(
+-            token for token in g2p("unlived today") if token.text == "unlived"
+-        )
+-        assert contextual.phonemes == "bˈit"
+-        assert contextual.get("pronunciation_source") == "generated-entry"
++        for text in ("He unlived his former life.", "An unlived life."):
++            contextual = next(token for token in g2p(text) if token.text == "unlived")
++            assert contextual.phonemes == "ʌnlˈɪvd"
++            assert contextual.get("pronunciation_source") == "reviewed-exception"
+     finally:
+         g2p.lexicon.close()
+
+-
+ @pytest.mark.integration
+ @pytest.mark.skipif(
+     not os.environ.get("KOKOROG2P_EN_US_GOLD_EXPANDED_CANDIDATE_PATH"),
+@@ -276,7 +283,7 @@ def test_candidate_asset_runs_through_packed_layered_lookup(monkeypatch: Any) ->
+                 return {"id": identifier, "asset_sha256": asset_sha256}
+             return store.metadata(identifier)
+
+-    monkeypatch.setattr(runtime.importlib.metadata, "version", lambda _: "0.9.20")
++    monkeypatch.setattr(runtime.importlib.metadata, "version", lambda _: "0.9.21")
+     g2p = EnglishG2P(
+         use_spacy=False,
+         use_espeak_fallback=False,
+@@ -290,7 +297,8 @@ def test_candidate_asset_runs_through_packed_layered_lookup(monkeypatch: Any) ->
+         contextual = next(
+             token for token in g2p("unlived today") if token.text == "unlived"
+         )
+-        assert contextual.get("pronunciation_source") == "baseline-derivation"
++        assert contextual.get("pronunciation_source") == "reviewed-exception"
++        assert contextual.phonemes == "ʌnlˈɪvd"
+
+         walked = next(token for token in g2p("walked") if token.is_word)
+         assert walked.get("pronunciation_source") == "baseline-exact"
+diff --git a/tests/test_en_gold_expanded_release.py b/tests/test_en_gold_expanded_release.py
+index a60f093..63dc389 100644
+--- a/tests/test_en_gold_expanded_release.py
++++ b/tests/test_en_gold_expanded_release.py
+@@ -63,7 +63,16 @@ def test_released_en_us_gold_expanded_uses_layered_v2_or_rejects_v1() -> None:
+             assert standalone.source == "reviewed-exception"
+
+             contextual = lexicon.resolve("unlived", standalone=False)
+-            assert contextual.source == "baseline-derivation"
++            if (
++                contract.get("reviewed_exception_payload", {})
++                .get("records", [{}])[0]
++                .get("scope")
++                == "lexical_token"
++            ):
++                assert contextual.phonemes == "ʌnlˈɪvd"
++                assert contextual.source == "reviewed-exception"
++            else:
++                assert contextual.source == "baseline-derivation"
+         finally:
+             lexicon.close()
+     finally:
+diff --git a/tests/test_external_g2lex_runtime.py b/tests/test_external_g2lex_runtime.py
+index 684b01a..7e6a9e1 100644
+--- a/tests/test_external_g2lex_runtime.py
++++ b/tests/test_external_g2lex_runtime.py
+@@ -124,17 +124,22 @@ def test_gold_expanded_contract_accepts_replacement_data_version(
+     monkeypatch, tmp_path
+ ) -> None:
+     record = {
+-        "id": "unlived-standalone-v1",
++        "id": "unlived-lexical-token-v2",
+         "spelling": "unlived",
+         "normalized_key": "unlived",
+         "phoneme_encoding": "kokoro-v1",
+         "kokoro_v1": "ʌnlˈɪvd",
+-        "scope": "standalone",
++        "scope": "lexical_token",
++        "scope_definition": (
++            "one lexical token after consumer tokenization, whether standalone or "
++            "in sentence context; does not override an exact baseline entry"
++        ),
+         "selectors": [],
+-        "review_status": "reviewed_for_standalone_scope_only",
++        "evidence": "owner-confirmed regression contexts",
++        "review_status": "owner_confirmed_lexical_token_scope",
+         "overrides_exact_baseline": False,
+     }
+-    exception_body = {"schema_version": 1, "records": [record]}
++    exception_body = {"schema_version": 2, "records": [record]}
+     exception_hash = hashlib.sha256(
+         json.dumps(
+             exception_body, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+@@ -145,7 +150,7 @@ def test_gold_expanded_contract_accepts_replacement_data_version(
+         "schema_version": 1,
+         "asset_role": "generated-only",
+         "phoneme_encoding": "kokoro-v1",
+-        "minimum_consumer_version": "0.9.20",
++        "minimum_consumer_version": "0.9.21",
+         "generated": {
+             "asset_id": "en-us:gold-expanded",
+             "entry_count": 1,
+@@ -157,7 +162,7 @@ def test_gold_expanded_contract_accepts_replacement_data_version(
+             "logical_sha256": "b" * 64,
+         },
+         "reviewed_exception_payload": {
+-            "schema_version": 1,
++            "schema_version": 2,
+             "records": [record],
+             "sha256": exception_hash,
+         },
+@@ -180,7 +185,7 @@ def test_gold_expanded_contract_accepts_replacement_data_version(
+             "data_version": "data-2026.12.20",
+         }
+     )
+-    monkeypatch.setattr(runtime.importlib.metadata, "version", lambda _: "0.9.20")
++    monkeypatch.setattr(runtime.importlib.metadata, "version", lambda _: "0.9.21")
+     monkeypatch.setattr(runtime.g2lex, "open", lambda path: baseline)
+
+     validated = runtime._validate_gold_expanded_contract(
+@@ -189,5 +194,12 @@ def test_gold_expanded_contract_accepts_replacement_data_version(
+         expanded,
+     )
+
+-    assert validated["minimum_consumer_version"] == "0.9.20"
++    assert validated["minimum_consumer_version"] == "0.9.21"
+     assert baseline.closed
++    monkeypatch.setattr(runtime.importlib.metadata, "version", lambda _: "0.9.20")
++    with pytest.raises(ValueError, match="requires KokoroG2P >= 0.9.21"):
++        runtime._validate_gold_expanded_contract(
++            get_lexicon_spec("en-us", "gold-expanded"),
++            FakeStore(tmp_path),
++            expanded,
++        )

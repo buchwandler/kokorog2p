@@ -1,0 +1,36 @@
+schema_version: 1
+object_type: commit_audit_sheet
+versioning:
+  schema_version: 1
+  revision: 1
+release_version: 0.9.21
+git_base_ref: v0.9.20
+git_base_sha: 981e01c366d4fa70b2f97bc6ced50fce4bbf30cd
+git_head_ref: HEAD
+git_head_sha: 44224fb9c38c4e2b738ca0cbdc329c2aaab66279
+git_range: 981e01c366d4fa70b2f97bc6ced50fce4bbf30cd..44224fb9c38c4e2b738ca0cbdc329c2aaab66279
+commit_count: 2
+rows:
+  - sha: 500d4db486c2c84bdf9396d23abc8b686c72400b
+    source_ref: git:500d4db486c2c84bdf9396d23abc8b686c72400b
+    short_sha: 500d4db
+    changed_paths:
+      - docs/en-us-gold-expanded-v2.md
+      - docs/en/PROVENANCE.md
+      - docs/lexicons.md
+      - kokorog2p/en/lexicon.py
+      - kokorog2p/lexicons/runtime.py
+      - tests/test_en_gold_expanded_layers.py
+      - tests/test_en_gold_expanded_release.py
+      - tests/test_external_g2lex_runtime.py
+    stats:
+      files_changed: 8
+      insertions: 105
+      deletions: 51
+    inspected: false
+    inspected_paths: []
+    observed_behavior: ""
+    public_impact: unknown
+    decision: needs_review
+    stale: false
+    evidence_subject: "fix: use correct phoneme for v2"

@@ -8,9 +8,9 @@ candidate's.
 
 Lookup precedence is explicit user overrides and source order, matching reviewed
 exception, original gold exact/morphology resolution, generated-only entries, then
-existing fallback. The `unlived` exception applies to one lexical token after
-consumer tokenization, whether standalone or in sentence context. It never overrides an
-exact baseline entry. Result metadata distinguishes exception, baseline exact, baseline
+existing fallback. The `unlived` exception applies to one lexical token after consumer
+tokenization, whether standalone or in sentence context. It never overrides an exact
+baseline entry. Result metadata distinguishes exception, baseline exact, baseline
 morphology, generated-layer and fallback resolution.
 
 The manifest binds contract v2, the generated asset, baseline identity,
@@ -23,4 +23,10 @@ While the published asset remains v1, CI runs the layered-contract and legacy-re
 tests and reports the full suite as NOT RUN. The broad suite uses the default public ID
 and cannot run against a combined v1 asset without violating the fail-closed contract.
 Once the paired v2 data release is installed, CI runs the full suite and quick reference
-check. The public `data-2026.12.24` artifact remains immutable. The task-0026 v2 candidate is not published: its quality packet is unreviewed, the 253 selected audio clips are rendered but listening has not run, and licensing and owner-publication gates remain pending. A separate `CD52` model-validity rejection remains unresolved and is not included in the stratified review packet. Do not install a candidate as released data. The producer repository contains the matching layered-contract, migration and release-gate documents under `docs/en-us-gold-expansion/`.
+check. The public `data-2026.12.24` artifact remains immutable. The task-0026 v2
+candidate is not published: its quality packet is unreviewed, the 253 selected audio
+clips are rendered but listening has not run, and licensing and owner-publication gates
+remain pending. A separate `CD52` model-validity rejection remains unresolved and is not
+included in the stratified review packet. Do not install a candidate as released data.
+The producer repository contains the matching layered-contract, migration and
+release-gate documents under `docs/en-us-gold-expansion/`.
