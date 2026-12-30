@@ -37,13 +37,14 @@ combined v1 artifact. Its release sidecar describes the v1 LexHint inventory and
 generated eSpeak values; that release's metadata and approvals do not transfer to a v2
 build.
 
-Task-0025 prepares a v2 generated-only candidate under the same future public ID,
+Task-0026 continues the v2 generated-only candidate under the same future public ID,
 layered over a separately installed `en-us:gold` baseline. LexHint supplies spelling
 inventory only; generated additions use pinned eSpeak-NG and the KokoroG2P converter.
 The full audit and deterministic review packet are candidate-bound. The packet remains
-unreviewed, and listening, licensing and publication approvals have not run. In v2,
-`unlived` is a separate standalone-only reviewed exception, not an approved generated
-pronunciation.
+unreviewed; 253 selected audio clips have been rendered, but listening, licensing and
+publication approvals have not run. In v2, `unlived` is an owner-confirmed lexical-token
+exception, not an approved generated pronunciation. Its short /ɪ/ pronunciation applies
+in standalone and sentence contexts, without overriding an exact baseline entry.
 
 The v2 sidecar is gzip JSONL and binds to the generated asset hash. KokoroG2P result
 metadata identifies the lookup layer and source, while the full per-entry sidecar record

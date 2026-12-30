@@ -138,8 +138,11 @@ def _validate_gold_expanded_contract(
         ).encode("utf-8")
     ).hexdigest()
     records = exception_payload.get("records")
+    schema_version = exception_payload.get("schema_version")
+    records = exception_payload.get("records")
     if (
-        exception_payload.get("schema_version") != 1
+        type(schema_version) is not int
+        or schema_version not in {1, 2}
         or exception_payload.get("sha256") != expected_exception_hash
         or not isinstance(records, list)
         or len(records) != 1
@@ -147,17 +150,36 @@ def _validate_gold_expanded_contract(
     ):
         raise ValueError("gold-expanded reviewed exception payload is invalid")
     exception = records[0]
-    if (
-        exception.get("id") != "unlived-standalone-v1"
-        or exception.get("spelling") != "unlived"
-        or exception.get("normalized_key") != "unlived"
-        or exception.get("phoneme_encoding") != "kokoro-v1"
-        or exception.get("kokoro_v1") != "ʌnlˈɪvd"
-        or exception.get("scope") != "standalone"
-        or exception.get("selectors") != []
-        or exception.get("review_status") != "reviewed_for_standalone_scope_only"
-        or exception.get("overrides_exact_baseline") is not False
-    ):
+    legacy_exception_valid = schema_version == 1 and (
+        exception.get("id") == "unlived-standalone-v1"
+        and exception.get("spelling") == "unlived"
+        and exception.get("normalized_key") == "unlived"
+        and exception.get("phoneme_encoding") == "kokoro-v1"
+        and exception.get("kokoro_v1") == "ʌnlˈɪvd"
+        and exception.get("scope") == "standalone"
+        and exception.get("selectors") == []
+        and exception.get("review_status") == "reviewed_for_standalone_scope_only"
+        and exception.get("overrides_exact_baseline") is False
+    )
+    lexical_token_exception_valid = schema_version == 2 and (
+        exception.get("id") == "unlived-lexical-token-v2"
+        and exception.get("spelling") == "unlived"
+        and exception.get("normalized_key") == "unlived"
+        and exception.get("phoneme_encoding") == "kokoro-v1"
+        and exception.get("kokoro_v1") == "ʌnlˈɪvd"
+        and exception.get("scope") == "lexical_token"
+        and exception.get("scope_definition")
+        == (
+            "one lexical token after consumer tokenization, whether standalone or "
+            "in sentence context; does not override an exact baseline entry"
+        )
+        and exception.get("selectors") == []
+        and exception.get("review_status") == "owner_confirmed_lexical_token_scope"
+        and isinstance(exception.get("evidence"), str)
+        and bool(exception.get("evidence"))
+        and exception.get("overrides_exact_baseline") is False
+    )
+    if not (legacy_exception_valid or lexical_token_exception_valid):
         raise ValueError(
             "gold-expanded reviewed exception is outside its approved scope"
         )

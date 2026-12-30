@@ -309,11 +309,16 @@ class Lexicon:
     def _reviewed_exception_hit(
         self, word: str, *, standalone: bool = True
     ) -> LexiconHit | None:
-        if not getattr(self, "_layered_expansion", False) or not standalone:
+        if not getattr(self, "_layered_expansion", False):
             return None
         key = unicodedata.normalize("NFKC", word).casefold()
         record = self._reviewed_exceptions.get(key)
         if record is None:
+            return None
+        scope = record.get("scope")
+        if scope == "standalone" and not standalone:
+            return None
+        if scope not in {"standalone", "lexical_token"}:
             return None
         if self._early_lexicon is not None and any(
             self._early_lexicon.lookup_hit(candidate) is not None

@@ -16,17 +16,26 @@ from kokorog2p.lexicons.registry import FileLexiconSource, NamedLexiconSource
 from kokorog2p.lexicons.runtime import LexiconHit
 
 _EXCEPTION = {
-    "id": "unlived-standalone-v1",
+    "id": "unlived-lexical-token-v2",
     "spelling": "unlived",
     "normalized_key": "unlived",
     "phoneme_encoding": "kokoro-v1",
     "kokoro_v1": "ʌnlˈɪvd",
-    "scope": "standalone",
+    "scope": "lexical_token",
+    "scope_definition": (
+        "one lexical token after consumer tokenization, whether standalone or "
+        "in sentence context; does not override an exact baseline entry"
+    ),
     "selectors": [],
-    "review_status": "reviewed_for_standalone_scope_only",
+    "evidence": "owner-confirmed regression contexts",
+    "review_status": "owner_confirmed_lexical_token_scope",
     "overrides_exact_baseline": False,
 }
-_EXCEPTION_PAYLOAD = {"sha256": "exception-payload-hash", "records": [_EXCEPTION]}
+_EXCEPTION_PAYLOAD = {
+    "schema_version": 2,
+    "sha256": "exception-payload-hash",
+    "records": [_EXCEPTION],
+}
 
 
 class FakeSelected:
@@ -153,8 +162,8 @@ def test_baseline_morphology_and_reviewed_exception_precede_generated_layer(
         )
 
         contextual = lexicon.resolve("unlived", standalone=False)
-        assert contextual.phonemes == "bˈit"
-        assert contextual.source == "generated-entry"
+        assert contextual.phonemes == "ʌnlˈɪvd"
+        assert contextual.source == "reviewed-exception"
     finally:
         lexicon.close()
 
@@ -220,7 +229,7 @@ def test_explicit_named_source_precedes_generated_layer(monkeypatch: Any) -> Non
         lexicon.close()
 
 
-def test_g2p_records_standalone_exception_and_contextual_generated_source(
+def test_g2p_records_reviewed_exception_in_standalone_and_sentence_contexts(
     monkeypatch: Any,
 ) -> None:
     _install_sources(
@@ -240,14 +249,12 @@ def test_g2p_records_standalone_exception_and_contextual_generated_source(
             == "en-us:gold-expanded:reviewed-exceptions"
         )
 
-        contextual = next(
-            token for token in g2p("unlived today") if token.text == "unlived"
-        )
-        assert contextual.phonemes == "bˈit"
-        assert contextual.get("pronunciation_source") == "generated-entry"
+        for text in ("He unlived his former life.", "An unlived life."):
+            contextual = next(token for token in g2p(text) if token.text == "unlived")
+            assert contextual.phonemes == "ʌnlˈɪvd"
+            assert contextual.get("pronunciation_source") == "reviewed-exception"
     finally:
         g2p.lexicon.close()
-
 
 @pytest.mark.integration
 @pytest.mark.skipif(
@@ -276,7 +283,7 @@ def test_candidate_asset_runs_through_packed_layered_lookup(monkeypatch: Any) ->
                 return {"id": identifier, "asset_sha256": asset_sha256}
             return store.metadata(identifier)
 
-    monkeypatch.setattr(runtime.importlib.metadata, "version", lambda _: "0.9.20")
+    monkeypatch.setattr(runtime.importlib.metadata, "version", lambda _: "0.9.21")
     g2p = EnglishG2P(
         use_spacy=False,
         use_espeak_fallback=False,
@@ -290,7 +297,8 @@ def test_candidate_asset_runs_through_packed_layered_lookup(monkeypatch: Any) ->
         contextual = next(
             token for token in g2p("unlived today") if token.text == "unlived"
         )
-        assert contextual.get("pronunciation_source") == "baseline-derivation"
+        assert contextual.get("pronunciation_source") == "reviewed-exception"
+        assert contextual.phonemes == "ʌnlˈɪvd"
 
         walked = next(token for token in g2p("walked") if token.is_word)
         assert walked.get("pronunciation_source") == "baseline-exact"
