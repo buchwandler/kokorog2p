@@ -6,6 +6,37 @@ on:
   workflow_dispatch:
 
 jobs:
+  core-conformance:
+    name: minimal offline core conformance (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version:
+          - "3.10"
+          - "3.13"
+    env:
+      LEXPHON_DATA_HOME: ${{ runner.temp }}/empty-lexphon-data
+      HF_HUB_OFFLINE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Install required and test dependencies only
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - name: Ensure empty Lexphon data home
+        run: |
+          rm -rf "${LEXPHON_DATA_HOME}"
+          mkdir -p "${LEXPHON_DATA_HOME}"
+      - name: Validate full corpus offline
+        run: python -m conformance.tooling.validate --json
+      - name: Run minimal core conformance offline
+        run: python -m pytest tests/test_conformance.py -q --conformance-profile core
+
   pytest:
     name: pytest (${{ matrix.os }}, Python ${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}
@@ -183,32 +214,29 @@ jobs:
           sv-se:nst
           ru:lexhint th:lexhint-native vi:lexhint ja:lexhint ko:lexhint pt:lexhint pt-pt:lexhint
 
-      - name: Detect installed gold-expanded contract
-        id: gold-expanded-contract
+      - name: Verify required gold-expanded contract v2
         run: >-
-          python -c "import os; from lexphon import DataStore; import g2lex;
+          python -c "from lexphon import DataStore; import g2lex;
           metadata = g2lex.open(DataStore().path('en-us:gold-expanded')).metadata;
           contract = metadata.get('transform', {}).get('layer_contract', {});
-          value = 'v2' if contract.get('contract_version') == 2 else 'legacy';
-          print(f'gold-expanded contract: {value}');
-          open(os.environ['GITHUB_OUTPUT'], 'a').write('contract=' + value + chr(10))"
+          assert contract.get('contract_version') == 2,
+          f'paired v2 asset required, installed contract is {contract!r}';
+          print('gold-expanded contract: v2')"
       - name: Verify layered contract fixtures and legacy rejection
         run: >-
           python -m pytest -q
           tests/test_en_gold_expanded_layers.py
           tests/test_external_g2lex_runtime.py
           tests/test_en_gold_expanded_release.py
-      - name: Run full pytest suite
-        if: steps.gold-expanded-contract.outputs.contract == 'v2'
-        run: python -m pytest
-      - name: Defer full pytest until paired v2 data is available
-        if: steps.gold-expanded-contract.outputs.contract != 'v2'
+      - name: Run explicit lexical conformance profile
         run: >-
-          echo "NOT RUN: public en-us:gold-expanded is contract v1; the v2 consumer
-          intentionally rejects it. Full suite runs after the paired v2 data release."
-
+          python -m pytest tests/test_conformance.py -q
+          --conformance-profile en-us-gold-expanded
+          --conformance-locale en-us
+      - name: Run full pytest suite
+        run: python -m pytest
       - name: Quick reference compatibility
-        if: runner.os == 'Linux' && matrix.python-version == '3.13' && steps.gold-expanded-contract.outputs.contract == 'v2'
+        if: runner.os == 'Linux' && matrix.python-version == '3.13'
         run: python benchmarks/benchmark_reference.py --quick --suite core
 
   conformance-distribution:
@@ -223,44 +251,43 @@ jobs:
           python-version: "3.13"
           cache: pip
       - name: Build and inspect distributions
+      - name: Build and inspect distributions
         run: |
           python -m pip install --upgrade pip
           python -m pip install build
+          python -m pip install -e ".[dev]"
           python -m build
-          python -m pip install "jsonschema>=4.0" "pytest>=7.0.0"
+          python scripts/check_release_artifacts.py \
+            --wheel dist/*.whl \
+            --sdist dist/*.tar.gz \
+            --release
           python - <<'PY'
           from pathlib import Path
+          import os
           import subprocess
           import sys
           import tarfile
-          import zipfile
           wheel = next(Path('dist').glob('*.whl'))
           sdist = next(Path('dist').glob('*.tar.gz'))
-          with zipfile.ZipFile(wheel) as archive:
-              names = archive.namelist()
-              assert not any(name.startswith('conformance/') for name in names), names
-              assert not any(name.startswith('tests/') for name in names), names
-              metadata = next(n for n in names if n.endswith('.dist-info/METADATA'))
-              assert b'Requires-Dist: jsonschema' not in archive.read(metadata)
-          with tarfile.open(sdist, 'r:gz') as archive:
-              names = archive.getnames()
-              for required in (
-                  'conformance/manifest.toml',
-                  'conformance/README.md',
-                  'conformance/schemas/manifest.schema.json',
-                  'conformance/tooling/validate.py',
-                  'conformance/migrations/pilot-v1.md',
-                  'tests/test_conformance.py',
-              ):
-                  assert any(name.endswith('/' + required) for name in names), required
           extract = Path('extracted-sdist')
           extract.mkdir()
           with tarfile.open(sdist, 'r:gz') as archive:
               archive.extractall(extract, filter='data')
           source = next(path for path in extract.iterdir() if path.is_dir())
+          env = dict(os.environ)
+          env['LEXPHON_DATA_HOME'] = str(extract / 'empty-lexphon-data')
+          (extract / 'empty-lexphon-data').mkdir()
           subprocess.run(
               [sys.executable, '-m', 'conformance.tooling.validate'],
               cwd=source,
+              env=env,
+              check=True,
+          )
+          subprocess.run(
+              [sys.executable, '-m', 'pytest', 'tests/test_conformance.py',
+               '-q', '--conformance-profile', 'core'],
+              cwd=source,
+              env=env,
               check=True,
           )
           PY

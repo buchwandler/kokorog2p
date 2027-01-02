@@ -1,0 +1,138 @@
+#:schema ../../schemas/cases.taplo.schema.json
+
+[defaults]
+locale = "es-es"
+operation = "phonemize_prepared"
+resource_profile = "core"
+
+[[test]]
+id = "es-rule-vowel-bebe"
+input = "bebe"
+outputs = ["bebe"]
+note = "Source: tests/test_es_g2p.py::TestSpanishG2P.test_vowels."
+
+[[test]]
+id = "es-rule-vowel-coco"
+input = "coco"
+outputs = ["koko"]
+note = "Source: tests/test_es_g2p.py::TestSpanishG2P.test_vowels."
+
+[[test]]
+id = "es-rule-palatal-ano"
+input = "año"
+outputs = ["aɲo"]
+note = "Source: tests/test_es_g2p.py::TestSpanishG2P.test_palatals."
+
+[[test]]
+id = "es-rule-palatal-calle"
+input = "calle"
+outputs = ["kaʎe"]
+note = "Source: tests/test_es_g2p.py::TestSpanishG2P.test_palatals."
+
+[[test]]
+id = "es-rule-r-pero"
+input = "pero"
+outputs = ["peɾo"]
+note = "Source: tests/test_es_g2p.py::TestSpanishG2P.test_r_tap_and_trill."
+
+[[test]]
+id = "es-rule-c-soft-cero"
+input = "cero"
+outputs = ["θeɾo"]
+note = "Source: tests/test_es_g2p.py::TestSpanishG2P.test_c_soft_hard."
+
+[[test]]
+id = "es-rule-c-soft-cine"
+input = "cine"
+outputs = ["θine"]
+note = "Source: tests/test_es_g2p.py::TestSpanishG2P.test_c_soft_hard."
+
+[[test]]
+id = "es-rule-c-hard-como"
+input = "como"
+outputs = ["komo"]
+note = "Source: tests/test_es_g2p.py::TestSpanishG2P.test_c_soft_hard."
+
+[[test]]
+id = "es-rule-c-hard-cubo"
+input = "cubo"
+outputs = ["kubo"]
+note = "Source: tests/test_es_g2p.py::TestSpanishG2P.test_c_soft_hard."
+
+[[test]]
+id = "es-rule-g-soft-general"
+input = "general"
+outputs = ["xeneɾal"]
+note = "Source: tests/test_es_g2p.py::TestSpanishG2P.test_g_soft_hard."
+
+[[test]]
+id = "es-rule-g-soft-gitano"
+input = "gitano"
+outputs = ["xitano"]
+note = "Source: tests/test_es_g2p.py::TestSpanishG2P.test_g_soft_hard."
+
+[[test]]
+id = "es-rule-g-hard-gota"
+input = "gota"
+outputs = ["ɡota"]
+note = "Source: tests/test_es_g2p.py::TestSpanishG2P.test_g_soft_hard."
+
+[[test]]
+id = "es-rule-g-hard-gusto"
+input = "gusto"
+outputs = ["ɡusto"]
+note = "Source: tests/test_es_g2p.py::TestSpanishG2P.test_g_soft_hard."
+
+[[test]]
+id = "es-rule-silent-h-ahora"
+input = "ahora"
+outputs = ["aoɾa"]
+note = "Source: tests/test_es_g2p.py::TestSpanishG2P.test_silent_h; no seseo-sensitive letters."
+
+[[test]]
+id = "es-rule-silent-h-hacer"
+input = "hacer"
+outputs = ["aseɾ"]
+note = "Source: tests/test_es_g2p.py::TestSpanishG2P.test_silent_h; no seseo-sensitive letters."
+
+[[test]]
+id = "es-rule-b-v-vaca"
+input = "vaca"
+outputs = ["baka"]
+note = "Source: tests/test_es_g2p.py::TestSpanishG2P.test_b_v_same."
+
+[[test]]
+id = "es-rule-b-v-boca"
+input = "boca"
+outputs = ["boka"]
+note = "Source: tests/test_es_g2p.py::TestSpanishG2P.test_b_v_same."
+
+[[test]]
+id = "es-rule-b-v-vino"
+input = "vino"
+outputs = ["bino"]
+note = "Source: tests/test_es_g2p.py::TestSpanishG2P.test_b_v_same."
+
+[[test]]
+id = "es-rule-semivowel-agua"
+input = "agua"
+outputs = ["aɡua"]
+note = "Source: tests/test_es_g2p.py::TestSpanishG2P.test_semivowels; no seseo-sensitive letters."
+
+[[test]]
+id = "es-rule-semivowel-cuatro"
+input = "cuatro"
+outputs = ["kuatɾo"]
+note = "Source: tests/test_es_g2p.py::TestSpanishG2P.test_semivowels; no seseo-sensitive letters."
+
+[[test]]
+id = "es-rule-y-consonant-yo"
+input = "yo"
+outputs = ["jo"]
+note = "Source: tests/test_es_g2p.py::TestSpanishG2P.test_y_consonant."
+
+[[test]]
+id = "es-rule-y-consonant-ayer"
+input = "ayer"
+outputs = ["ajeɾ"]
+note = "Source: tests/test_es_g2p.py::TestSpanishG2P.test_y_consonant."

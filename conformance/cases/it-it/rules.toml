@@ -1,0 +1,198 @@
+#:schema ../../schemas/cases.taplo.schema.json
+
+[defaults]
+locale = "it-it"
+operation = "phonemize_prepared"
+resource_profile = "core"
+
+[[test]]
+id = "it-basic-ciao"
+input = "ciao"
+outputs = ["ʧiao"]
+note = "Source: tests/test_it_g2p.py::TestItalianG2P.test_basic_words."
+
+[[test]]
+id = "it-basic-grazie"
+input = "grazie"
+outputs = ["ɡraʦie"]
+note = "Source: tests/test_it_g2p.py::TestItalianG2P.test_basic_words."
+
+[[test]]
+id = "it-basic-pizza"
+input = "pizza"
+outputs = ["piʦːa"]
+note = "Source: tests/test_it_g2p.py::TestItalianG2P.test_basic_words."
+
+[[test]]
+id = "it-basic-pasta"
+input = "pasta"
+outputs = ["pasta"]
+note = "Source: tests/test_it_g2p.py::TestItalianG2P.test_basic_words."
+
+[[test]]
+id = "it-basic-gelato"
+input = "gelato"
+outputs = ["ʤelato"]
+note = "Source: tests/test_it_g2p.py::TestItalianG2P.test_basic_words."
+
+[[test]]
+id = "it-palatal-gnocchi"
+input = "gnocchi"
+outputs = ["ɲokːi"]
+note = "Source: tests/test_it_g2p.py::TestItalianG2P.test_palatals."
+
+[[test]]
+id = "it-palatal-famiglia"
+input = "famiglia"
+outputs = ["famiʎa"]
+note = "Source: tests/test_it_g2p.py::TestItalianG2P.test_palatals."
+
+[[test]]
+id = "it-palatal-bagno"
+input = "bagno"
+outputs = ["baɲo"]
+note = "Source: tests/test_it_g2p.py::TestItalianG2P.test_palatals."
+
+[[test]]
+id = "it-palatal-figlio"
+input = "figlio"
+outputs = ["fiʎo"]
+note = "Source: tests/test_it_g2p.py::TestItalianG2P.test_palatals."
+
+[[test]]
+id = "it-affricate-cena"
+input = "cena"
+outputs = ["ʧena"]
+note = "Source: tests/test_it_g2p.py::TestItalianG2P.test_affricates."
+
+[[test]]
+id = "it-affricate-giorno"
+input = "giorno"
+outputs = ["ʤiorno"]
+note = "Source: tests/test_it_g2p.py::TestItalianG2P.test_affricates."
+
+[[test]]
+id = "it-affricate-zio"
+input = "zio"
+outputs = ["ʦio"]
+note = "Source: tests/test_it_g2p.py::TestItalianG2P.test_affricates."
+
+[[test]]
+id = "it-velar-casa"
+input = "casa"
+outputs = ["kasa"]
+note = "Source: tests/test_it_g2p.py::TestItalianG2P.test_velar_consonants."
+
+[[test]]
+id = "it-velar-che"
+input = "che"
+outputs = ["ke"]
+note = "Source: tests/test_it_g2p.py::TestItalianG2P.test_velar_consonants."
+
+[[test]]
+id = "it-velar-chi"
+input = "chi"
+outputs = ["ki"]
+note = "Source: tests/test_it_g2p.py::TestItalianG2P.test_velar_consonants."
+
+[[test]]
+id = "it-velar-gatto"
+input = "gatto"
+outputs = ["ɡatːo"]
+note = "Source: tests/test_it_g2p.py::TestItalianG2P.test_velar_consonants."
+
+[[test]]
+id = "it-velar-ghetto"
+input = "ghetto"
+outputs = ["ɡetːo"]
+note = "Source: tests/test_it_g2p.py::TestItalianG2P.test_velar_consonants."
+
+[[test]]
+id = "it-velar-ghiro"
+input = "ghiro"
+outputs = ["ɡiro"]
+note = "Source: tests/test_it_g2p.py::TestItalianG2P.test_velar_consonants."
+
+[[test]]
+id = "it-sc-pesce"
+input = "pesce"
+outputs = ["peʃe"]
+note = "Source: tests/test_it_g2p.py::TestItalianG2P.test_sc_combinations."
+
+[[test]]
+id = "it-sc-scienza"
+input = "scienza"
+outputs = ["ʃienʦa"]
+note = "Source: tests/test_it_g2p.py::TestItalianG2P.test_sc_combinations."
+
+[[test]]
+id = "it-sc-scuola"
+input = "scuola"
+outputs = ["skuola"]
+note = "Source: tests/test_it_g2p.py::TestItalianG2P.test_sc_combinations."
+
+[[test]]
+id = "it-sc-scarpa"
+input = "scarpa"
+outputs = ["skarpa"]
+note = "Source: tests/test_it_g2p.py::TestItalianG2P.test_sc_combinations."
+
+[[test]]
+id = "it-geminate-cappuccino"
+input = "cappuccino"
+outputs = ["kapːuʧːino"]
+note = "Source: tests/test_it_g2p.py::TestItalianG2P.test_gemination."
+
+[[test]]
+id = "it-geminate-spaghetti"
+input = "spaghetti"
+outputs = ["spaɡetːi"]
+note = "Source: tests/test_it_g2p.py::TestItalianG2P.test_gemination."
+
+[[test]]
+id = "it-geminate-mamma"
+input = "mamma"
+outputs = ["mamːa"]
+note = "Source: tests/test_it_g2p.py::TestItalianG2P.test_gemination."
+
+[[test]]
+id = "it-stress-citta"
+input = "città"
+outputs = ["ʧitːaˈ"]
+note = "Source: tests/test_it_g2p.py::TestItalianG2P.test_stress_marks."
+
+[[test]]
+id = "it-stress-perche"
+input = "perché"
+outputs = ["perkeˈ"]
+note = "Source: tests/test_it_g2p.py::TestItalianG2P.test_stress_marks."
+
+[[test]]
+id = "it-silent-h-hanno"
+input = "hanno"
+outputs = ["anːo"]
+note = "Source: tests/test_it_g2p.py::TestItalianG2P.test_silent_h."
+
+[[test]]
+id = "it-silent-h-hotel"
+input = "hotel"
+outputs = ["otel"]
+note = "Source: tests/test_it_g2p.py::TestItalianG2P.test_silent_h."
+
+[[test]]
+id = "it-qu-quando"
+input = "quando"
+outputs = ["kwando"]
+note = "Source: tests/test_it_g2p.py::TestItalianG2P.test_qu_combination."
+
+[[test]]
+id = "it-qu-questo"
+input = "questo"
+outputs = ["kwesto"]
+note = "Source: tests/test_it_g2p.py::TestItalianG2P.test_qu_combination."
+
+[[test]]
+id = "it-qu-acqua"
+input = "acqua"
+outputs = ["akːwa"]
+note = "Source: tests/test_it_g2p.py::TestItalianG2P.test_qu_combination."

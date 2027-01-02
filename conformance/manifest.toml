@@ -56,6 +56,87 @@ hi = "hi-in"
 hin = "hi-in"
 hindi = "hi-in"
 
+[resource_profiles.en-us-gold-expanded]
+kind = "lexical"
+description = "US English native frontend with verified gold-expanded asset and baseline dependency"
+backend = "kokorog2p"
+resources = [
+  { id = "en-us:gold-expanded", release = "data-task-0027-v2", digest = "6693522bc11beb0054e8ed417987397a2e46ccda53c39bea6e58b2d519967cff" },
+  { id = "en-us:gold", release = "data-2026.09.12", digest = "8f6ee4af0874d03353eb1d0be64b91448b3f8185fadd7ef79b1b72deacf01836" },
+]
+
+[resource_profiles.en-us-gold-expanded.options]
+lexicons = ["gold-expanded"]
+backend = "kokorog2p"
+use_espeak_fallback = false
+use_goruut_fallback = false
+use_spacy = false
+use_cli = false
+use_normalizer_rules = true
+strict_stress = false
+return_ids = false
+return_phonemes = true
+
+[resource_profiles.en-gb-gold]
+kind = "lexical"
+description = "British English native frontend with verified gold asset"
+backend = "kokorog2p"
+resources = [
+  { id = "en-gb:gold", release = "data-2026.09.09", digest = "596d8b07669e36b74dff1bb4238c9d09b4ecce8b8d956abffa90c22e50efe718" },
+]
+
+[resource_profiles.en-gb-gold.options]
+lexicons = ["gold"]
+backend = "kokorog2p"
+use_espeak_fallback = false
+use_goruut_fallback = false
+use_spacy = false
+use_cli = false
+use_normalizer_rules = true
+strict_stress = false
+return_ids = false
+return_phonemes = true
+
+[resource_profiles.de-de-gold]
+kind = "lexical"
+description = "German native frontend with verified gold asset"
+backend = "kokorog2p"
+resources = [
+  { id = "de-de:gold", release = "data-2026.09.09", digest = "8b27b7e474eaea40ac6c73be7ca867af30ab4cfe441919da6eea6877ec15d84f" },
+]
+
+[resource_profiles.de-de-gold.options]
+lexicons = ["gold"]
+backend = "kokorog2p"
+use_espeak_fallback = false
+use_goruut_fallback = false
+use_spacy = false
+use_cli = false
+use_normalizer_rules = true
+strict_stress = false
+return_ids = false
+return_phonemes = true
+
+[resource_profiles.fr-fr-gold]
+kind = "lexical"
+description = "French native frontend with verified gold asset"
+backend = "kokorog2p"
+resources = [
+  { id = "fr-fr:gold", release = "data-2026.09.12", digest = "ea18f253ae8b280dfc36e71e2403791025fa2964c7e7bad17877f49cc85594a7" },
+]
+
+[resource_profiles.fr-fr-gold.options]
+lexicons = ["gold"]
+backend = "kokorog2p"
+use_espeak_fallback = false
+use_goruut_fallback = false
+use_spacy = false
+use_cli = false
+use_normalizer_rules = true
+strict_stress = false
+return_ids = false
+return_phonemes = true
+
 [resource_profiles.core]
 kind = "core"
 description = "Offline native KokoroG2P with no external assets, optional providers, or implicit fallback."
@@ -81,10 +162,10 @@ optional_files = []
 required_ids = []
 
 [locales.cs-cz]
-maturity = "planned"
-required_files = []
+maturity = "stable"
+required_files = ["cases/cs-cz/rules.toml"]
 optional_files = []
-required_ids = []
+required_ids = ["cs-known-praha", "cs-known-chata", "cs-known-dekuji", "cs-palatal-di", "cs-palatal-ti", "cs-palatal-ni", "cs-me-mesto", "cs-be-beh", "cs-long-vowel-mama", "cs-r-hacek-reka", "cs-voicing-odzbrojit", "cs-final-devoicing-led", "cs-ts-tsar", "cs-vowel-ie", "cs-vowel-ia", "cs-vowel-io"]
 
 [locales.de-de]
 maturity = "planned"
@@ -99,16 +180,15 @@ optional_files = []
 required_ids = []
 
 [locales.en-us]
-maturity = "planned"
-required_files = []
+maturity = "stable"
+required_files = ["cases/en-us/lexical-baseline.toml", "cases/en-us/regressions.toml"]
 optional_files = []
-required_ids = []
-
+required_ids = ["en-us-unlived-word", "en-us-unlived-context"]
 [locales.es-es]
 maturity = "stable"
-required_files = ["cases/es-es/pilot.toml"]
+required_files = ["cases/es-es/pilot.toml", "cases/es-es/rules.toml"]
 optional_files = []
-required_ids = ["es-basic-hola", "es-basic-casa", "es-basic-perro", "es-basic-gato", "es-vowel-papa", "es-vowel-piso", "es-vowel-uva", "es-palatal-nino", "es-palatal-llama", "es-palatal-chico", "es-palatal-leche", "es-jota-joven", "es-jota-gente", "es-jota-giro", "es-theta-zapato", "es-theta-azul", "es-theta-cielo", "es-theta-cena", "es-r-caro", "es-r-carro", "es-r-rosa", "es-qu-gu-queso", "es-qu-gu-quien", "es-qu-gu-guerra", "es-qu-gu-guiso", "es-punct-question-comma", "es-sentence-buenos-dias"]
+required_ids = ["es-basic-hola", "es-basic-casa", "es-basic-perro", "es-basic-gato", "es-vowel-papa", "es-vowel-piso", "es-vowel-uva", "es-palatal-nino", "es-palatal-llama", "es-palatal-chico", "es-palatal-leche", "es-jota-joven", "es-jota-gente", "es-jota-giro", "es-theta-zapato", "es-theta-azul", "es-theta-cielo", "es-theta-cena", "es-r-caro", "es-r-carro", "es-r-rosa", "es-qu-gu-queso", "es-qu-gu-quien", "es-qu-gu-guerra", "es-qu-gu-guiso", "es-punct-question-comma", "es-sentence-buenos-dias", "es-rule-vowel-bebe", "es-rule-vowel-coco", "es-rule-palatal-ano", "es-rule-palatal-calle", "es-rule-r-pero", "es-rule-c-soft-cero", "es-rule-c-soft-cine", "es-rule-c-hard-como", "es-rule-c-hard-cubo", "es-rule-g-soft-general", "es-rule-g-soft-gitano", "es-rule-g-hard-gota", "es-rule-g-hard-gusto", "es-rule-silent-h-ahora", "es-rule-silent-h-hacer", "es-rule-b-v-vaca", "es-rule-b-v-boca", "es-rule-b-v-vino", "es-rule-semivowel-agua", "es-rule-semivowel-cuatro", "es-rule-y-consonant-yo", "es-rule-y-consonant-ayer"]
 
 [locales.fr-fr]
 maturity = "planned"
@@ -129,10 +209,10 @@ optional_files = []
 required_ids = []
 
 [locales.it-it]
-maturity = "planned"
-required_files = []
+maturity = "stable"
+required_files = ["cases/it-it/rules.toml"]
 optional_files = []
-required_ids = []
+required_ids = ["it-basic-ciao", "it-basic-grazie", "it-basic-pizza", "it-basic-pasta", "it-basic-gelato", "it-palatal-gnocchi", "it-palatal-famiglia", "it-palatal-bagno", "it-palatal-figlio", "it-affricate-cena", "it-affricate-giorno", "it-affricate-zio", "it-velar-casa", "it-velar-che", "it-velar-chi", "it-velar-gatto", "it-velar-ghetto", "it-velar-ghiro", "it-sc-pesce", "it-sc-scienza", "it-sc-scuola", "it-sc-scarpa", "it-geminate-cappuccino", "it-geminate-spaghetti", "it-geminate-mamma", "it-stress-citta", "it-stress-perche", "it-silent-h-hanno", "it-silent-h-hotel", "it-qu-quando", "it-qu-questo", "it-qu-acqua"]
 
 [locales.ja-jp]
 maturity = "planned"

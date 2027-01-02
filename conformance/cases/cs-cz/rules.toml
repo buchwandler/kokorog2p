@@ -1,0 +1,102 @@
+#:schema ../../schemas/cases.taplo.schema.json
+
+[defaults]
+locale = "cs-cz"
+operation = "phonemize_prepared"
+resource_profile = "core"
+
+[[test]]
+id = "cs-known-praha"
+input = "Praha"
+outputs = ["praɦa"]
+note = "Source: tests/test_cs_g2p.py::TestCzechG2P.test_known_words."
+
+[[test]]
+id = "cs-known-chata"
+input = "chata"
+outputs = ["xata"]
+note = "Source: tests/test_cs_g2p.py::TestCzechG2P.test_known_words."
+
+[[test]]
+id = "cs-known-dekuji"
+input = "děkuji"
+outputs = ["ɟɛkujɪ"]
+note = "Source: tests/test_cs_g2p.py::TestCzechG2P.test_known_words."
+
+[[test]]
+id = "cs-palatal-di"
+input = "díky"
+predicates = [{ kind = "contains", value = "ɟ" }]
+note = "Source: tests/test_cs_g2p.py::TestCzechG2P.test_palatalization_di."
+
+[[test]]
+id = "cs-palatal-ti"
+input = "ticho"
+predicates = [{ kind = "contains", value = "c" }]
+note = "Source: tests/test_cs_g2p.py::TestCzechG2P.test_palatalization_ti."
+
+[[test]]
+id = "cs-palatal-ni"
+input = "nic"
+predicates = [{ kind = "contains", value = "ɲ" }]
+note = "Source: tests/test_cs_g2p.py::TestCzechG2P.test_palatalization_ni."
+
+[[test]]
+id = "cs-me-mesto"
+input = "město"
+predicates = [{ kind = "contains", value = "mɲɛ" }]
+note = "Source: tests/test_cs_g2p.py::TestCzechG2P.test_me_combination."
+
+[[test]]
+id = "cs-be-beh"
+input = "běh"
+predicates = [{ kind = "contains", value = "bjɛ" }]
+note = "Source: tests/test_cs_g2p.py::TestCzechG2P.test_be_combination."
+
+[[test]]
+id = "cs-long-vowel-mama"
+input = "máma"
+predicates = [{ kind = "contains", value = "aː" }]
+note = "Source: tests/test_cs_g2p.py::TestCzechG2P.test_long_vowels."
+
+[[test]]
+id = "cs-r-hacek-reka"
+input = "řeka"
+predicates = [{ kind = "contains", value = "r̝" }]
+note = "Source: tests/test_cs_g2p.py::TestCzechG2P.test_r_hacek."
+
+[[test]]
+id = "cs-voicing-odzbrojit"
+input = "odzbrojit"
+predicates = [{ kind = "contains", value = "d͡z" }]
+note = "Source: tests/test_cs_g2p.py::TestCzechG2P.test_voicing_assimilation."
+
+[[test]]
+id = "cs-final-devoicing-led"
+input = "led"
+predicates = [{ kind = "suffix", value = "t" }]
+note = "Source: tests/test_cs_g2p.py::TestCzechG2P.test_final_devoicing."
+
+[[test]]
+id = "cs-ts-tsar"
+input = "tsar"
+predicates = [{ kind = "contains", value = "t͡s" }]
+note = "Source: tests/test_cs_g2p.py::TestCzechG2P.test_ts_combination."
+
+[[test]]
+id = "cs-vowel-ie"
+input = "filosofie"
+predicates = [{ kind = "contains", value = "ɪjɛ" }]
+note = "Source: tests/test_cs_g2p.py::TestCzechG2P.test_ie_ia_io_combinations."
+
+[[test]]
+id = "cs-vowel-ia"
+input = "nokia"
+predicates = [{ kind = "contains", value = "ɪja" }]
+note = "Source: tests/test_cs_g2p.py::TestCzechG2P.test_ie_ia_io_combinations."
+
+[[test]]
+id = "cs-vowel-io"
+input = "rio"
+predicates = [{ kind = "contains", value = "ɪjo" }]
+note = "Source: tests/test_cs_g2p.py::TestCzechG2P.test_ie_ia_io_combinations."
