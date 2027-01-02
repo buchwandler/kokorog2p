@@ -71,10 +71,17 @@ def _missing_asset_error(spec: LexiconSpec) -> str:
 
 
 def _version_parts(value: str, *, label: str) -> tuple[int, int, int]:
-    match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(?:[.+-].*)?", value.strip())
+    match = re.fullmatch(
+        r"(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:[.\-+]?[A-Za-z].*)?",
+        value.strip(),
+    )
     if match is None:
         raise ValueError(f"invalid {label} version: {value!r}")
-    return int(match[1]), int(match[2]), int(match[3])
+    return (
+        int(match[1]),
+        int(match[2] or 0),
+        int(match[3] or 0),
+    )
 
 
 def _validate_gold_expanded_contract(

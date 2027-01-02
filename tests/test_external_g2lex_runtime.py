@@ -120,6 +120,18 @@ def test_missing_external_asset_is_actionable(tmp_path) -> None:
         )
 
 
+@pytest.mark.parametrize(
+    ("version", "expected"),
+    [
+        ("0.9.21", (0, 9, 21)),
+        ("0.9.23.dev0+g2eea97329", (0, 9, 23)),
+        ("0.1.dev1+g9c91cdce6", (0, 1, 0)),
+    ],
+)
+def test_version_parts(version: str, expected: tuple[int, int, int]) -> None:
+    assert runtime._version_parts(version, label="consumer") == expected
+
+
 def test_gold_expanded_contract_accepts_replacement_data_version(
     monkeypatch, tmp_path
 ) -> None:
