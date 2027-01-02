@@ -326,7 +326,9 @@ python -m pytest -m "not integration and not spacy and not slow and not resource
 
 ### Portable conformance corpus
 
-The versioned prepared-text conformance corpus lives in [`conformance/`](conformance/README.md). Validation is offline and independent of the runtime; the default stable core suite is asset-free:
+The versioned prepared-text conformance corpus lives in
+[`conformance/`](conformance/README.md). Validation is offline and independent of the
+runtime; the default stable core suite is asset-free:
 
 ```bash
 python -m conformance.tooling.validate
@@ -337,7 +339,12 @@ python -m pytest tests/test_conformance.py --conformance-development -q
 python -m pytest tests/test_conformance.py --conformance-profile core -q
 ```
 
-`--conformance-locale` and `--conformance-profile` are repeatable; default profile selection is `core`. Planned cases never execute and development cases require `--conformance-development`. The complete corpus validates before selection, and unknown/empty selections fail collection. `jsonschema` is a development-only dependency from `.[dev]`; runtime dependencies are unchanged. See the conformance README for the data contract, resource-profile rules, failure diagnostics and migration policy.
+`--conformance-locale` and `--conformance-profile` are repeatable; default profile
+selection is `core`. Planned cases never execute and development cases require
+`--conformance-development`. The complete corpus validates before selection, and
+unknown/empty selections fail collection. `jsonschema` is a development-only dependency
+from `.[dev]`; runtime dependencies are unchanged. See the conformance README for the
+data contract, resource-profile rules, failure diagnostics and migration policy.
 
 Full integration coverage requires released Lexphon assets and the external-data flag:
 

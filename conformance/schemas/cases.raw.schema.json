@@ -3,11 +3,11 @@
   "title": "KokoroG2P raw conformance case file v1",
   "type": "object",
   "properties": {
-    "defaults": { "$ref": "#/$defs/defaults" },
+    "defaults": {"$ref": "#/$defs/defaults"},
     "test": {
       "type": "array",
       "minItems": 1,
-      "items": { "$ref": "#/$defs/test" }
+      "items": {"$ref": "#/$defs/test"}
     }
   },
   "required": ["test"],
@@ -24,8 +24,8 @@
     "config": {
       "type": "object",
       "properties": {
-        "use_normalizer_rules": { "type": "boolean" },
-        "strict_stress": { "type": "boolean" }
+        "use_normalizer_rules": {"type": "boolean"},
+        "strict_stress": {"type": "boolean"}
       },
       "additionalProperties": false
     },
@@ -36,15 +36,15 @@
         "oneOf": [
           {
             "type": "object",
-            "properties": { "kind": { "const": "nfc" } },
+            "properties": {"kind": {"const": "nfc"}},
             "required": ["kind"],
             "additionalProperties": false
           },
           {
             "type": "object",
             "properties": {
-              "kind": { "const": "not_equals" },
-              "value": { "type": "string" }
+              "kind": {"const": "not_equals"},
+              "value": {"type": "string"}
             },
             "required": ["kind", "value"],
             "additionalProperties": false
@@ -55,7 +55,7 @@
               "kind": {
                 "enum": ["prefix", "suffix", "contains", "not_contains"]
               },
-              "value": { "type": "string", "minLength": 1 }
+              "value": {"type": "string", "minLength": 1}
             },
             "required": ["kind", "value"],
             "additionalProperties": false
@@ -67,15 +67,15 @@
       "type": "array",
       "minItems": 1,
       "uniqueItems": true,
-      "items": { "type": "string" }
+      "items": {"type": "string"}
     },
     "defaults": {
       "type": "object",
       "properties": {
-        "locale": { "$ref": "#/$defs/locale" },
-        "operation": { "const": "phonemize_prepared" },
-        "config": { "$ref": "#/$defs/config" },
-        "resource_profile": { "$ref": "#/$defs/profile" }
+        "locale": {"$ref": "#/$defs/locale"},
+        "operation": {"const": "phonemize_prepared"},
+        "config": {"$ref": "#/$defs/config"},
+        "resource_profile": {"$ref": "#/$defs/profile"}
       },
       "additionalProperties": false
     },
@@ -86,17 +86,17 @@
           "type": "string",
           "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
         },
-        "locale": { "$ref": "#/$defs/locale" },
-        "operation": { "const": "phonemize_prepared" },
-        "input": { "type": "string" },
-        "outputs": { "$ref": "#/$defs/outputs" },
-        "predicates": { "$ref": "#/$defs/predicates" },
-        "config": { "$ref": "#/$defs/config" },
-        "resource_profile": { "$ref": "#/$defs/profile" },
-        "note": { "type": "string" }
+        "locale": {"$ref": "#/$defs/locale"},
+        "operation": {"const": "phonemize_prepared"},
+        "input": {"type": "string"},
+        "outputs": {"$ref": "#/$defs/outputs"},
+        "predicates": {"$ref": "#/$defs/predicates"},
+        "config": {"$ref": "#/$defs/config"},
+        "resource_profile": {"$ref": "#/$defs/profile"},
+        "note": {"type": "string"}
       },
       "required": ["id", "input"],
-      "anyOf": [{ "required": ["outputs"] }, { "required": ["predicates"] }],
+      "anyOf": [{"required": ["outputs"]}, {"required": ["predicates"]}],
       "additionalProperties": false
     }
   }

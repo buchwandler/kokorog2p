@@ -3,8 +3,8 @@
   "title": "KokoroG2P conformance manifest v1",
   "type": "object",
   "properties": {
-    "schema_version": { "const": 1 },
-    "case_version": { "const": 1 },
+    "schema_version": {"const": 1},
+    "case_version": {"const": 1},
     "locale_aliases": {
       "type": "object",
       "additionalProperties": {
@@ -15,12 +15,12 @@
     "locales": {
       "type": "object",
       "minProperties": 1,
-      "additionalProperties": { "$ref": "#/$defs/locale" }
+      "additionalProperties": {"$ref": "#/$defs/locale"}
     },
     "resource_profiles": {
       "type": "object",
       "minProperties": 1,
-      "additionalProperties": { "$ref": "#/$defs/profile" }
+      "additionalProperties": {"$ref": "#/$defs/profile"}
     }
   },
   "required": ["schema_version", "case_version", "locales", "resource_profiles"],
@@ -29,16 +29,16 @@
     "locale": {
       "type": "object",
       "properties": {
-        "maturity": { "enum": ["stable", "development", "planned"] },
+        "maturity": {"enum": ["stable", "development", "planned"]},
         "required_files": {
           "type": "array",
           "uniqueItems": true,
-          "items": { "type": "string", "minLength": 1 }
+          "items": {"type": "string", "minLength": 1}
         },
         "optional_files": {
           "type": "array",
           "uniqueItems": true,
-          "items": { "type": "string", "minLength": 1 }
+          "items": {"type": "string", "minLength": 1}
         },
         "required_ids": {
           "type": "array",
@@ -55,9 +55,9 @@
     "resource": {
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1 },
-        "release": { "type": "string", "minLength": 1 },
-        "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        "id": {"type": "string", "minLength": 1},
+        "release": {"type": "string", "minLength": 1},
+        "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
       },
       "required": ["id"],
       "additionalProperties": false
@@ -65,14 +65,14 @@
     "profile": {
       "type": "object",
       "properties": {
-        "kind": { "enum": ["core", "lexical", "backend"] },
-        "description": { "type": "string", "minLength": 1 },
-        "backend": { "enum": ["kokorog2p", "espeak", "goruut"] },
+        "kind": {"enum": ["core", "lexical", "backend"]},
+        "description": {"type": "string", "minLength": 1},
+        "backend": {"enum": ["kokorog2p", "espeak", "goruut"]},
         "resources": {
           "type": "array",
-          "items": { "$ref": "#/$defs/resource" }
+          "items": {"$ref": "#/$defs/resource"}
         },
-        "options": { "$ref": "#/$defs/options" }
+        "options": {"$ref": "#/$defs/options"}
       },
       "required": ["kind", "description", "backend", "resources", "options"],
       "additionalProperties": false
@@ -83,17 +83,17 @@
         "lexicons": {
           "type": "array",
           "uniqueItems": true,
-          "items": { "type": "string", "minLength": 1 }
+          "items": {"type": "string", "minLength": 1}
         },
-        "backend": { "enum": ["kokorog2p", "espeak", "goruut"] },
-        "use_espeak_fallback": { "type": "boolean" },
-        "use_goruut_fallback": { "type": "boolean" },
-        "use_spacy": { "type": "boolean" },
-        "use_cli": { "type": "boolean" },
-        "use_normalizer_rules": { "type": "boolean" },
-        "strict_stress": { "type": "boolean" },
-        "return_ids": { "type": "boolean" },
-        "return_phonemes": { "type": "boolean" }
+        "backend": {"enum": ["kokorog2p", "espeak", "goruut"]},
+        "use_espeak_fallback": {"type": "boolean"},
+        "use_goruut_fallback": {"type": "boolean"},
+        "use_spacy": {"type": "boolean"},
+        "use_cli": {"type": "boolean"},
+        "use_normalizer_rules": {"type": "boolean"},
+        "strict_stress": {"type": "boolean"},
+        "return_ids": {"type": "boolean"},
+        "return_phonemes": {"type": "boolean"}
       },
       "required": [
         "lexicons",
