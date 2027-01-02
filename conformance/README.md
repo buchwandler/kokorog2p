@@ -143,9 +143,10 @@ profiles are `en-us-gold-expanded` (release `data-task-0027-v2`, asset digest
 `6693522bc11beb0054e8ed417987397a2e46ccda53c39bea6e58b2d519967cff`, selector
 `gold-expanded`, plus declared baseline `en-us:gold`), `en-gb-gold`, `de-de-gold`, and
 `fr-fr-gold`. Only `en-us-gold-expanded` currently has committed cases; the other
-profiles are verified declarations without reviewed cases. No lexical or backend
-profile is promoted with fabricated cases. `jsonschema` is development-only; runtime
+profiles are verified declarations without reviewed cases. No lexical or backend profile
+is promoted with fabricated cases. `jsonschema` is development-only; runtime
 dependencies are unchanged.
+
 ## Validation
 
 ```sh
@@ -229,8 +230,9 @@ collection are unchanged; full `python -m pytest` retains its existing semantics
    case exposes a runtime bug, keep it visible and fix/defer separately.
 6. Resource-dependent cases require a verified profile with explicit resource metadata
    and CI provisioning; no hidden skips or collection-time downloads. Conservative AST
-   output-literal auditing is available as `python -m conformance.tooling.audit_python_outputs`;
-   it remains report-only until reviewed scope decisions make it blocking.
+   output-literal auditing is available as
+   `python -m conformance.tooling.audit_python_outputs`; it remains report-only until
+   reviewed scope decisions make it blocking.
 
 ## Packaging
 

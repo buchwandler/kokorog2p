@@ -40,14 +40,14 @@ def _forbidden_source_members(members: set[str]) -> list[str]:
         and Path(member).suffix in {".json", ".txt", ".dict"}
     )
 
+
 def _forbidden_development_artifacts(members: set[str]) -> list[str]:
     return sorted(
         member
         for member in members
-        if member.endswith((".pyc", ".pyo", ".g2lex"))
+        if member.endswith((".pyc", ".pyo", ".g2lex", "/.lexphon"))
         or "__pycache__" in member.split("/")
         or "/.lexphon" in member
-        or member.endswith("/.lexphon")
     )
 
 
@@ -67,6 +67,8 @@ def _check_jsonschema_requirement(path: Path, requires_dist: tuple[str, ...]) ->
             raise SystemExit(
                 f"{path}: jsonschema must remain a development-only dependency"
             )
+
+
 def _forbidden_lexicon_members(members: set[str]) -> list[str]:
     return sorted(
         member

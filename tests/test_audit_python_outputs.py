@@ -7,12 +7,12 @@ from conformance.tooling.audit_python_outputs import (
 
 
 def test_true_positive_and_multiple_assertions_and_unicode() -> None:
-    source = '''def test_outputs(g2p):
+    source = """def test_outputs(g2p):
     assert g2p.phonemize("hola") == "ola"
     result = g2p.phonemize_prepared("niño")
     assert result.phonemes == "niɲo"
     assert result.phonemes != "other"
-'''
+"""
     findings = audit_source(source, path="tests/example.py")
     assert len(findings) == 3
     assert findings[0].expression == "g2p.phonemize('hola') == 'ola'"
@@ -21,18 +21,18 @@ def test_true_positive_and_multiple_assertions_and_unicode() -> None:
 
 
 def test_non_phoneme_literal_is_false_positive() -> None:
-    source = '''def test_structure(lexicon, g2p):
+    source = """def test_structure(lexicon, g2p):
     assert lexicon.lookup("hello") == "hɛˈlO"
     assert g2p.lexicons == ("gold",)
     assert "value" == "value"
-'''
+"""
     assert audit_source(source, path="tests/example.py") == []
 
 
 def test_approved_exception_and_stale_exception() -> None:
-    source = '''def test_private(g2p):
+    source = """def test_private(g2p):
     assert g2p.phonemize("hola") == "ola"
-'''
+"""
     key = ("tests/example.py", "test_private", "g2p.phonemize('hola') == 'ola'")
     allowlist = {key: "private frontend option"}
     findings = audit_source(source, path="tests/example.py", allowlist=allowlist)

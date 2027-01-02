@@ -66,13 +66,12 @@ lexphon data verify en-us:gold-expanded en-gb:gold fr-fr:gold
 ```
 
 US English defaults to the `en-us:gold-expanded` asset from the verified data release
-`data-task-0027-v2` (data version `task-0027-v2`, contract v2).
-Install it explicitly before dictionary-backed lookup. The release catalog reports
-`quality_review_passed`, but generated values retain their own provenance status; for
-example, `unlived` is generated and marked unreviewed. The Wiktionary-derived
-compilation is identified as CC BY-SA 4.0, with retained KokoroG2P Apache-2.0 source
-attributed separately. See the data release's `ATTRIBUTION.md` and
-`NOTICE-en-us-gold-expanded-v2.md` for terms and notices.
+`data-task-0027-v2` (data version `task-0027-v2`, contract v2). Install it explicitly
+before dictionary-backed lookup. The release catalog reports `quality_review_passed`,
+but generated values retain their own provenance status; for example, `unlived` is
+generated and marked unreviewed. The Wiktionary-derived compilation is identified as CC
+BY-SA 4.0, with retained KokoroG2P Apache-2.0 source attributed separately. See the data
+release's `ATTRIBUTION.md` and `NOTICE-en-us-gold-expanded-v2.md` for terms and notices.
 
 The released provenance sidecar is not yet exposed through the installed G2Lex 0.1.10
 and Lexphon 0.2.5 runtime APIs. KokoroG2P therefore does not yet provide selected-value
@@ -346,8 +345,8 @@ selection is `core`. Planned cases never execute and development cases require
 `--conformance-development`. The complete corpus validates before selection, and
 unknown/empty selections fail collection. `jsonschema` is a development-only dependency
 from `.[dev]`; runtime dependencies are unchanged. See the conformance README for the
-data contract, resource-profile rules, failure diagnostics and migration policy. Verified
-lexical profiles are `en-us-gold-expanded` (selector `gold-expanded`, resources
+data contract, resource-profile rules, failure diagnostics and migration policy.
+Verified lexical profiles are `en-us-gold-expanded` (selector `gold-expanded`, resources
 `en-us:gold-expanded` and baseline `en-us:gold`), `en-gb-gold`, `de-de-gold`, and
 `fr-fr-gold`; only `en-us-gold-expanded` currently has committed cases.
 

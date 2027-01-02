@@ -219,6 +219,7 @@ def verify_profile_resources(
                     f"{metadata_asset_digest!r}, actual {actual_asset_digest!r}"
                 )
 
+
 def execute_case(case: CaseRecord) -> str:
     """Return public ``phonemize_prepared(...).phonemes`` for one case."""
     values = case.values

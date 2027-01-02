@@ -136,9 +136,9 @@ def _rewrite_wheel_metadata(wheel: Path, suffix: str) -> None:
     with zipfile.ZipFile(wheel) as archive:
         members = {name: archive.read(name) for name in archive.namelist()}
     metadata_name = next(name for name in members if name.endswith("METADATA"))
-    members[metadata_name] = (
-        members[metadata_name].decode("utf-8") + suffix
-    ).encode("utf-8")
+    members[metadata_name] = (members[metadata_name].decode("utf-8") + suffix).encode(
+        "utf-8"
+    )
     with zipfile.ZipFile(wheel, "w") as archive:
         for name, content in members.items():
             archive.writestr(name, content)
@@ -149,9 +149,7 @@ def test_wheel_gate_allows_dev_only_jsonschema_and_absent_dependency(
 ) -> None:
     wheel = tmp_path / "dev-only.whl"
     _write_wheel(wheel)
-    _rewrite_wheel_metadata(
-        wheel, 'Requires-Dist: jsonschema>=4.0; extra == "dev"\n'
-    )
+    _rewrite_wheel_metadata(wheel, 'Requires-Dist: jsonschema>=4.0; extra == "dev"\n')
     check_wheel(wheel, require_release_version=True)
 
     absent = tmp_path / "absent.whl"
@@ -164,9 +162,7 @@ def test_wheel_gate_rejects_non_dev_marker_and_development_artifacts(
 ) -> None:
     wheel = tmp_path / "test-extra.whl"
     _write_wheel(wheel)
-    _rewrite_wheel_metadata(
-        wheel, 'Requires-Dist: jsonschema>=4.0; extra == "test"\n'
-    )
+    _rewrite_wheel_metadata(wheel, 'Requires-Dist: jsonschema>=4.0; extra == "test"\n')
     with pytest.raises(SystemExit, match="jsonschema must remain"):
         check_wheel(wheel, require_release_version=True)
 

@@ -5,9 +5,9 @@ from __future__ import annotations
 import argparse
 import ast
 import json
+from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Iterable, Mapping
 
 PUBLIC_CALLS = frozenset({"phonemize_prepared", "phonemize"})
 PHONEMIZE_METHODS = frozenset({"phonemize", "phonemize_prepared"})
@@ -42,7 +42,9 @@ def _is_result_expression(node: ast.AST, results: set[str]) -> bool:
     if isinstance(node, ast.Name) and node.id in results:
         return True
     if isinstance(node, ast.Attribute) and node.attr == "phonemes":
-        return _is_result_expression(node.value, results) or bool(_call_name(node.value))
+        return _is_result_expression(node.value, results) or bool(
+            _call_name(node.value)
+        )
     if isinstance(node, ast.Call):
         name = _call_name(node)
         if name in PUBLIC_CALLS or name in {f".{m}" for m in PHONEMIZE_METHODS}:
@@ -55,11 +57,10 @@ def _is_result_expression(node: ast.AST, results: set[str]) -> bool:
 def _assigned_result_names(node: ast.AST) -> set[str]:
     names: set[str] = set()
     for child in ast.walk(node):
-        if isinstance(child, ast.Assign):
-            if _is_result_expression(child.value, names):
-                for target in child.targets:
-                    if isinstance(target, ast.Name):
-                        names.add(target.id)
+        if isinstance(child, ast.Assign) and _is_result_expression(child.value, names):
+            for target in child.targets:
+                if isinstance(target, ast.Name):
+                    names.add(target.id)
     return names
 
 
@@ -69,12 +70,18 @@ def _literal_comparison(node: ast.AST, results: set[str]) -> ast.Constant | None
     if not isinstance(node.ops[0], (ast.Eq, ast.NotEq)):
         return None
     left, right = node.left, node.comparators[0]
-    if isinstance(right, ast.Constant) and isinstance(right.value, str):
-        if _is_result_expression(left, results):
-            return right
-    if isinstance(left, ast.Constant) and isinstance(left.value, str):
-        if _is_result_expression(right, results):
-            return left
+    if (
+        isinstance(right, ast.Constant)
+        and isinstance(right.value, str)
+        and _is_result_expression(left, results)
+    ):
+        return right
+    if (
+        isinstance(left, ast.Constant)
+        and isinstance(left.value, str)
+        and _is_result_expression(right, results)
+    ):
+        return left
     return None
 
 
