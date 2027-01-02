@@ -1,0 +1,174 @@
+#:schema ../../schemas/cases.taplo.schema.json
+
+[defaults]
+locale = "es-es"
+operation = "phonemize_prepared"
+resource_profile = "core"
+
+[[test]]
+id = "es-basic-hola"
+input = "hola"
+outputs = ["ola"]
+note = "Native Spanish rules: silent h. Source: tests/test_es_g2p.py::TestSpanishG2P.test_basic_words."
+
+[[test]]
+id = "es-basic-casa"
+input = "casa"
+outputs = ["kasa"]
+note = "Native Spanish rules: hard c before a. Source: tests/test_es_g2p.py::TestSpanishG2P.test_basic_words."
+
+[[test]]
+id = "es-basic-perro"
+input = "perro"
+outputs = ["pero"]
+note = "Native Spanish rules: rr trill. Source: tests/test_es_g2p.py::TestSpanishG2P.test_basic_words."
+
+[[test]]
+id = "es-basic-gato"
+input = "gato"
+outputs = ["ɡato"]
+note = "Native Spanish rules: hard g before a. Source: tests/test_es_g2p.py::TestSpanishG2P.test_basic_words."
+
+[[test]]
+id = "es-vowel-papa"
+input = "papa"
+outputs = ["papa"]
+note = "Native Spanish vowel mapping. Source: tests/test_es_g2p.py::TestSpanishG2P.test_vowels."
+
+[[test]]
+id = "es-vowel-piso"
+input = "piso"
+outputs = ["piso"]
+note = "Native Spanish vowel mapping. Source: tests/test_es_g2p.py::TestSpanishG2P.test_vowels."
+
+[[test]]
+id = "es-vowel-uva"
+input = "uva"
+outputs = ["uba"]
+note = "Native Spanish v/b merger. Source: tests/test_es_g2p.py::TestSpanishG2P.test_vowels."
+
+[[test]]
+id = "es-palatal-nino"
+input = "niño"
+outputs = ["niɲo"]
+note = "Native Spanish palatal n. Source: tests/test_es_g2p.py::TestSpanishG2P.test_palatals."
+
+[[test]]
+id = "es-palatal-llama"
+input = "llama"
+outputs = ["ʎama"]
+note = "Native Spanish palatal ll. Source: tests/test_es_g2p.py::TestSpanishG2P.test_palatals."
+
+[[test]]
+id = "es-palatal-chico"
+input = "chico"
+outputs = ["ʧiko"]
+note = "Native Spanish affricate ch. Source: tests/test_es_g2p.py::TestSpanishG2P.test_palatals."
+
+[[test]]
+id = "es-palatal-leche"
+input = "leche"
+outputs = ["leʧe"]
+note = "Native Spanish affricate ch intervocalic. Source: tests/test_es_g2p.py::TestSpanishG2P.test_palatals."
+
+[[test]]
+id = "es-jota-joven"
+input = "joven"
+outputs = ["xoben"]
+note = "Native Spanish jota; source disabled stress, public core matches for this word. Source: tests/test_es_g2p.py::TestSpanishG2P.test_jota."
+
+[[test]]
+id = "es-jota-gente"
+input = "gente"
+outputs = ["xente"]
+note = "Native Spanish soft g before e. Source: tests/test_es_g2p.py::TestSpanishG2P.test_jota."
+
+[[test]]
+id = "es-jota-giro"
+input = "giro"
+outputs = ["xiɾo"]
+note = "Native Spanish soft g before i. Source: tests/test_es_g2p.py::TestSpanishG2P.test_jota."
+
+[[test]]
+id = "es-theta-zapato"
+input = "zapato"
+outputs = ["θapato"]
+note = "European Spanish z. Source: tests/test_es_g2p.py::TestSpanishG2P.test_theta_european."
+
+[[test]]
+id = "es-theta-azul"
+input = "azul"
+outputs = ["aθul"]
+note = "European Spanish z. Source: tests/test_es_g2p.py::TestSpanishG2P.test_theta_european."
+
+[[test]]
+id = "es-theta-cielo"
+input = "cielo"
+outputs = ["θielo"]
+note = "European Spanish soft c before i. Source: tests/test_es_g2p.py::TestSpanishG2P.test_theta_european."
+
+[[test]]
+id = "es-theta-cena"
+input = "cena"
+outputs = ["θena"]
+note = "European Spanish soft c before e. Source: tests/test_es_g2p.py::TestSpanishG2P.test_theta_european."
+
+[[test]]
+id = "es-r-caro"
+input = "caro"
+outputs = ["kaɾo"]
+note = "Native Spanish single r tap. Source: tests/test_es_g2p.py::TestSpanishG2P.test_r_tap_and_trill."
+
+[[test]]
+id = "es-r-carro"
+input = "carro"
+outputs = ["karo"]
+note = "Native Spanish rr trill. Source: tests/test_es_g2p.py::TestSpanishG2P.test_r_tap_and_trill."
+
+[[test]]
+id = "es-r-rosa"
+input = "rosa"
+outputs = ["rosa"]
+note = "Native Spanish word-initial r trill. Source: tests/test_es_g2p.py::TestSpanishG2P.test_r_tap_and_trill."
+
+[[test]]
+id = "es-qu-gu-queso"
+input = "queso"
+outputs = ["keso"]
+note = "Native Spanish qu mapping. Source: tests/test_es_g2p.py::TestSpanishG2P.test_qu_gu."
+
+[[test]]
+id = "es-qu-gu-quien"
+input = "quien"
+outputs = ["kien"]
+note = "Native Spanish qu mapping. Source: tests/test_es_g2p.py::TestSpanishG2P.test_qu_gu."
+
+[[test]]
+id = "es-qu-gu-guerra"
+input = "guerra"
+outputs = ["ɡera"]
+note = "Native Spanish gu mapping. Source: tests/test_es_g2p.py::TestSpanishG2P.test_qu_gu."
+
+[[test]]
+id = "es-qu-gu-guiso"
+input = "guiso"
+outputs = ["ɡiso"]
+note = "Native Spanish gu mapping. Source: tests/test_es_g2p.py::TestSpanishG2P.test_qu_gu."
+
+[[test]]
+id = "es-punct-question-comma"
+input = "¿Hola, cómo estás?"
+predicates = [
+  { kind = "contains", value = "?" },
+  { kind = "contains", value = "," },
+]
+note = "Preserves partial punctuation assertion scope from tests/test_es_g2p.py::TestSpanishG2P.test_punctuation; no exact string was asserted in source."
+
+[[test]]
+id = "es-sentence-buenos-dias"
+input = "Buenos días, ¿cómo estás?"
+predicates = [
+  { kind = "contains", value = "buenos" },
+  { kind = "contains", value = "?" },
+]
+note = "Preserves partial sentence assertion scope from tests/test_es_g2p.py::TestSpanishG2P.test_sentence; no exact string was asserted in source."

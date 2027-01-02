@@ -66,7 +66,25 @@ def check_wheel(path: Path, *, require_release_version: bool) -> None:
         raise SystemExit(
             f"{path}: migrated lexicon payloads are forbidden: {', '.join(forbidden)}"
         )
+    development_members = sorted(
+        member
+        for member in members
+        if member.startswith(("conformance/", "tests/")) or "/conformance/" in member
+    )
+    if development_members:
+        raise SystemExit(
+            f"{path}: conformance tooling must not be in the wheel: "
+            f"{', '.join(development_members)}"
+        )
     requires_dist = tuple(metadata.get_all("Requires-Dist") or ())
+    if any(
+        requirement.lower().startswith("jsonschema")
+        and "extra ==" not in requirement.lower()
+        for requirement in requires_dist
+    ):
+        raise SystemExit(
+            f"{path}: jsonschema must remain a development-only dependency"
+        )
     if not any(
         requirement.lower().startswith("lexphon") for requirement in requires_dist
     ):
@@ -96,6 +114,33 @@ def check_sdist(path: Path, *, require_release_version: bool = False) -> None:
     if forbidden:
         raise SystemExit(
             f"{path}: migrated lexicon payloads are forbidden: {', '.join(forbidden)}"
+        )
+    required_corpus_members = (
+        "conformance/manifest.toml",
+        "conformance/README.md",
+        "conformance/schemas/manifest.schema.json",
+        "conformance/schemas/cases.raw.schema.json",
+        "conformance/schemas/cases.effective.schema.json",
+        "conformance/schemas/cases.taplo.schema.json",
+        "conformance/tooling/validate.py",
+        "conformance/tooling/loader.py",
+        "conformance/tooling/adapter.py",
+        "conformance/migrations/phase-1-inventory.md",
+        "conformance/migrations/pilot-v1.md",
+        "conformance/migrations/phase-1-report.md",
+        "tests/test_conformance.py",
+    )
+    missing_corpus = sorted(
+        required
+        for required in required_corpus_members
+        if not any(
+            member == required or member.endswith("/" + required) for member in members
+        )
+    )
+    if missing_corpus:
+        raise SystemExit(
+            f"{path}: source distribution is missing conformance members: "
+            f"{', '.join(missing_corpus)}"
         )
     if require_release_version and not any(
         member.endswith("/PKG-INFO") for member in members

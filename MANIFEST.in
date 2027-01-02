@@ -1,0 +1,3 @@
+graft conformance
+include tests/test_conformance.py tests/test_conformance_validation.py tests/test_conformance_adapter.py
+global-exclude __pycache__ *.py[cod]

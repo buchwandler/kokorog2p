@@ -144,6 +144,7 @@ dev = [
     "build>=1.0.0",
     "twine>=5.0.0",
     "tomli>=2.0.1; python_version < '3.11'",
+    "jsonschema>=4.0",
     "kokorog2p[docs]",
 ]
 

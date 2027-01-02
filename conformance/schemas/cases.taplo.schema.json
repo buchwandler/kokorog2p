@@ -1,0 +1,82 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "title": "KokoroG2P conformance case file v1 (Taplo projection)",
+  "type": "object",
+  "properties": {
+    "defaults": { "$ref": "#/definitions/defaults" },
+    "test": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/definitions/test" }
+    }
+  },
+  "required": ["test"],
+  "additionalProperties": false,
+  "definitions": {
+    "config": {
+      "type": "object",
+      "properties": {
+        "use_normalizer_rules": { "type": "boolean" },
+        "strict_stress": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "predicate": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "prefix",
+            "suffix",
+            "contains",
+            "not_contains",
+            "not_equals",
+            "nfc"
+          ]
+        },
+        "value": { "type": "string" }
+      },
+      "required": ["kind"],
+      "additionalProperties": false
+    },
+    "defaults": {
+      "type": "object",
+      "properties": {
+        "locale": { "type": "string" },
+        "operation": { "enum": ["phonemize_prepared"] },
+        "config": { "$ref": "#/definitions/config" },
+        "resource_profile": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "test": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "locale": { "type": "string" },
+        "operation": { "enum": ["phonemize_prepared"] },
+        "input": { "type": "string" },
+        "outputs": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string" }
+        },
+        "predicates": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/definitions/predicate" }
+        },
+        "config": { "$ref": "#/definitions/config" },
+        "resource_profile": { "type": "string" },
+        "note": { "type": "string" }
+      },
+      "required": ["id", "input"],
+      "anyOf": [{ "required": ["outputs"] }, { "required": ["predicates"] }],
+      "additionalProperties": false
+    }
+  }
+}

@@ -12,6 +12,50 @@ import pytest
 # =============================================================================
 
 
+def pytest_addoption(parser: pytest.Parser) -> None:
+    """Register conformance case selectors without changing other tests."""
+    group = parser.getgroup("conformance")
+    group.addoption(
+        "--conformance-development",
+        action="store_true",
+        help="include development-maturity conformance cases",
+    )
+    group.addoption(
+        "--conformance-locale",
+        action="append",
+        default=None,
+        metavar="LOCALE",
+        help="select canonical locale or declared alias; repeatable",
+    )
+    group.addoption(
+        "--conformance-profile",
+        action="append",
+        default=None,
+        metavar="PROFILE",
+        help="select declared execution profile; repeatable (default: core)",
+    )
+
+
+def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
+    """Parametrize only conformance cases using stable case IDs."""
+    if "conformance_case" not in metafunc.fixturenames:
+        return
+    from conformance.tooling.loader import CorpusValidationError, load_records
+
+    config = metafunc.config
+    try:
+        records = load_records(
+            locales=config.getoption("--conformance-locale"),
+            include_development=config.getoption("--conformance-development"),
+            profiles=config.getoption("--conformance-profile"),
+        )
+    except CorpusValidationError as exc:
+        raise pytest.UsageError(str(exc)) from exc
+    metafunc.parametrize(
+        "conformance_case", records, ids=[record.id for record in records]
+    )
+
+
 def pytest_configure(config: pytest.Config) -> None:
     """Register custom markers."""
     config.addinivalue_line(

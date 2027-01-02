@@ -53,3 +53,68 @@ def test_sdist_gate_normalizes_prefixed_lexicon_root(tmp_path: Path) -> None:
 
     with pytest.raises(SystemExit, match="migrated lexicon payloads are forbidden"):
         check_sdist(sdist, require_release_version=True)
+
+
+def _write_release_sdist(path: Path) -> None:
+    root = "kokorog2p-0.9.4"
+    members = {
+        "conformance/manifest.toml",
+        "conformance/README.md",
+        "conformance/schemas/manifest.schema.json",
+        "conformance/schemas/cases.raw.schema.json",
+        "conformance/schemas/cases.effective.schema.json",
+        "conformance/schemas/cases.taplo.schema.json",
+        "conformance/tooling/validate.py",
+        "conformance/tooling/loader.py",
+        "conformance/tooling/adapter.py",
+        "conformance/migrations/phase-1-inventory.md",
+        "conformance/migrations/pilot-v1.md",
+        "conformance/migrations/phase-1-report.md",
+        "tests/test_conformance.py",
+        "PKG-INFO",
+    }
+    with tarfile.open(path, "w:gz") as archive:
+        for member in sorted(members):
+            payload = b"content"
+            info = tarfile.TarInfo(f"{root}/{member}")
+            info.size = len(payload)
+            archive.addfile(info, io.BytesIO(payload))
+
+
+def test_sdist_gate_requires_conformance_payload(tmp_path: Path) -> None:
+    sdist = tmp_path / "kokorog2p.tar.gz"
+    _write_release_sdist(sdist)
+    check_sdist(sdist, require_release_version=True)
+
+    incomplete = tmp_path / "incomplete.tar.gz"
+    with tarfile.open(incomplete, "w:gz") as archive:
+        info = tarfile.TarInfo("kokorog2p-0.9.4/PKG-INFO")
+        info.size = 7
+        archive.addfile(info, io.BytesIO(b"content"))
+    with pytest.raises(SystemExit, match="missing conformance members"):
+        check_sdist(incomplete, require_release_version=True)
+
+
+def test_wheel_gate_rejects_tooling_and_jsonschema_runtime_dependency(
+    tmp_path: Path,
+) -> None:
+    wheel = tmp_path / "kokorog2p.whl"
+    _write_wheel(wheel, "conformance/tooling/validate.py")
+    with pytest.raises(
+        SystemExit, match="conformance tooling must not be in the wheel"
+    ):
+        check_wheel(wheel, require_release_version=True)
+
+    wheel = tmp_path / "jsonschema.whl"
+    _write_wheel(wheel)
+    with zipfile.ZipFile(wheel) as archive:
+        members = {name: archive.read(name) for name in archive.namelist()}
+    metadata_name = next(name for name in members if name.endswith("METADATA"))
+    members[metadata_name] = (
+        members[metadata_name].decode("utf-8") + "Requires-Dist: jsonschema>=4.0\n"
+    ).encode("utf-8")
+    with zipfile.ZipFile(wheel, "w") as archive:
+        for name, content in members.items():
+            archive.writestr(name, content)
+    with pytest.raises(SystemExit, match="jsonschema must remain"):
+        check_wheel(wheel, require_release_version=True)
