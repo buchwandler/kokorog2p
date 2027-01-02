@@ -87,10 +87,20 @@ def _validate_profile_options(case: CaseRecord) -> dict[str, Any]:
     return merged
 
 
+def _file_sha256(path: Any) -> str:
+    import hashlib
+
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def verify_profile_resources(
     profile: Mapping[str, Any], profile_name: str = "core"
 ) -> None:
-    """Resolve declared resources from installed Lexphon metadata without downloads."""
+    """Verify declared resource metadata and installed asset bytes without downloads."""
     resources = profile.get("resources", ())
     if not isinstance(resources, (list, tuple)):
         raise TypeError(
@@ -124,6 +134,25 @@ def verify_profile_resources(
                 f"conformance profile {profile_name!r} resources[{index}].id "
                 f"must be a nonempty string"
             )
+        expected_release = resource.get("release")
+        if expected_release is not None and (
+            not isinstance(expected_release, str) or not expected_release
+        ):
+            raise TypeError(
+                f"conformance profile {profile_name!r} resource {resource_id!r} "
+                f"release must be a nonempty string, got {expected_release!r}"
+            )
+        expected_digest = resource.get("digest")
+        if expected_digest is not None and (
+            not isinstance(expected_digest, str)
+            or len(expected_digest) != 64
+            or any(character not in "0123456789abcdef" for character in expected_digest)
+        ):
+            raise TypeError(
+                f"conformance profile {profile_name!r} resource {resource_id!r} "
+                f"digest must be 64 lowercase hexadecimal characters, got "
+                f"{expected_digest!r}"
+            )
         try:
             metadata = store.metadata(resource_id)
         except Exception as exc:
@@ -137,7 +166,6 @@ def verify_profile_resources(
                 f"conformance profile {profile_name!r} resource {resource_id!r} "
                 f"has invalid installed metadata {metadata!r}"
             )
-        expected_release = resource.get("release")
         if expected_release is not None:
             installed_releases = {
                 value
@@ -153,7 +181,6 @@ def verify_profile_resources(
                     f"{resource_id!r} release {expected_release!r}, but installed "
                     f"metadata reports {sorted(installed_releases)!r}"
                 )
-        expected_digest = resource.get("digest")
         if expected_digest is not None:
             installed_digests = {
                 value
@@ -169,7 +196,28 @@ def verify_profile_resources(
                     f"{resource_id!r} digest {expected_digest!r}, but installed "
                     f"metadata reports {sorted(installed_digests)!r}"
                 )
-
+        try:
+            asset_path = store.path(resource_id)
+        except Exception as exc:
+            raise ResourceUnavailableError(
+                f"conformance profile {profile_name!r} requires resource "
+                f"{resource_id!r}, but its installed bytes are unavailable: "
+                f"{type(exc).__name__}: {exc}"
+            ) from exc
+        if not asset_path.is_file():
+            raise ResourceUnavailableError(
+                f"conformance profile {profile_name!r} resource {resource_id!r} "
+                f"installed bytes are missing at {str(asset_path)!r}"
+            )
+        metadata_asset_digest = metadata.get("asset_sha256")
+        if isinstance(metadata_asset_digest, str):
+            actual_asset_digest = _file_sha256(asset_path)
+            if actual_asset_digest != metadata_asset_digest:
+                raise ResourceUnavailableError(
+                    f"conformance profile {profile_name!r} resource {resource_id!r} "
+                    f"installed bytes are corrupt: metadata asset_sha256 "
+                    f"{metadata_asset_digest!r}, actual {actual_asset_digest!r}"
+                )
 
 def execute_case(case: CaseRecord) -> str:
     """Return public ``phonemize_prepared(...).phonemes`` for one case."""
@@ -180,7 +228,13 @@ def execute_case(case: CaseRecord) -> str:
             f"expected 'phonemize_prepared'"
         )
     options = _validate_profile_options(case)
-    verify_profile_resources(case.profile_definition, case.profile)
+    try:
+        verify_profile_resources(case.profile_definition, case.profile)
+    except ResourceUnavailableError as exc:
+        raise ResourceUnavailableError(
+            f"conformance case {case.id!r} locale={case.locale!r} "
+            f"profile={case.profile!r}: {exc}"
+        ) from exc
     try:
         result = phonemize_prepared(
             values["input"],

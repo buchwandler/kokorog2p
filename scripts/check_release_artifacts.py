@@ -40,7 +40,33 @@ def _forbidden_source_members(members: set[str]) -> list[str]:
         and Path(member).suffix in {".json", ".txt", ".dict"}
     )
 
+def _forbidden_development_artifacts(members: set[str]) -> list[str]:
+    return sorted(
+        member
+        for member in members
+        if member.endswith((".pyc", ".pyo", ".g2lex"))
+        or "__pycache__" in member.split("/")
+        or "/.lexphon" in member
+        or member.endswith("/.lexphon")
+    )
 
+
+def _check_jsonschema_requirement(path: Path, requires_dist: tuple[str, ...]) -> None:
+    from packaging.requirements import InvalidRequirement, Requirement
+
+    for raw in requires_dist:
+        try:
+            requirement = Requirement(raw)
+        except InvalidRequirement:
+            continue
+        if requirement.name.lower() != "jsonschema":
+            continue
+        marker = requirement.marker
+        marker_text = str(marker) if marker is not None else ""
+        if marker is None or "extra" not in marker_text or "dev" not in marker_text:
+            raise SystemExit(
+                f"{path}: jsonschema must remain a development-only dependency"
+            )
 def _forbidden_lexicon_members(members: set[str]) -> list[str]:
     return sorted(
         member
@@ -76,15 +102,14 @@ def check_wheel(path: Path, *, require_release_version: bool) -> None:
             f"{path}: conformance tooling must not be in the wheel: "
             f"{', '.join(development_members)}"
         )
-    requires_dist = tuple(metadata.get_all("Requires-Dist") or ())
-    if any(
-        requirement.lower().startswith("jsonschema")
-        and "extra ==" not in requirement.lower()
-        for requirement in requires_dist
-    ):
+    development_artifacts = _forbidden_development_artifacts(members)
+    if development_artifacts:
         raise SystemExit(
-            f"{path}: jsonschema must remain a development-only dependency"
+            f"{path}: development artifacts must not be in the wheel: "
+            f"{', '.join(development_artifacts)}"
         )
+    requires_dist = tuple(metadata.get_all("Requires-Dist") or ())
+    _check_jsonschema_requirement(path, requires_dist)
     if not any(
         requirement.lower().startswith("lexphon") for requirement in requires_dist
     ):
@@ -125,11 +150,29 @@ def check_sdist(path: Path, *, require_release_version: bool = False) -> None:
         "conformance/tooling/validate.py",
         "conformance/tooling/loader.py",
         "conformance/tooling/adapter.py",
+        "conformance/tooling/audit_python_outputs.py",
+        "conformance/cases/es-es/pilot.toml",
+        "conformance/cases/es-es/rules.toml",
+        "conformance/cases/en-us/lexical-baseline.toml",
+        "conformance/cases/en-us/regressions.toml",
+        "conformance/cases/it-it/rules.toml",
+        "conformance/cases/cs-cz/rules.toml",
         "conformance/migrations/phase-1-inventory.md",
         "conformance/migrations/pilot-v1.md",
         "conformance/migrations/phase-1-report.md",
+        "conformance/migrations/phase-2-inventory.md",
+        "conformance/migrations/phase-2-report.md",
         "tests/test_conformance.py",
+        "tests/test_conformance_adapter.py",
+        "tests/test_conformance_validation.py",
+        "tests/test_audit_python_outputs.py",
     )
+    development_artifacts = _forbidden_development_artifacts(members)
+    if development_artifacts:
+        raise SystemExit(
+            f"{path}: development artifacts must not be in the source distribution: "
+            f"{', '.join(development_artifacts)}"
+        )
     missing_corpus = sorted(
         required
         for required in required_corpus_members

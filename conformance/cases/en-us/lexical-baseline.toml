@@ -1,0 +1,12 @@
+#:schema ../../schemas/cases.taplo.schema.json
+
+[defaults]
+locale = "en-us"
+operation = "phonemize_prepared"
+resource_profile = "en-us-gold-expanded"
+
+[[test]]
+id = "en-us-unlived-word"
+input = "unlived"
+outputs = ["ʌnlˈɪvd"]
+note = "Reviewed exception expectation from tests/test_en_gold_expanded_release.py; public Kokoro symbol output."

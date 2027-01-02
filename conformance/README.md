@@ -35,9 +35,13 @@ conformance/
   tooling/loader.py
   tooling/validate.py
   tooling/adapter.py
+  tooling/audit_python_outputs.py
   migrations/phase-1-inventory.md
   migrations/pilot-v1.md
   migrations/phase-1-report.md
+  migrations/phase-2-inventory.md
+  migrations/phase-2-report.md
+  migrations/phase-2-batch-mappings.md
 ```
 
 Canonical locale keys are the runtime's canonical names (`en-us`, `en-gb`, `de-de`,
@@ -128,15 +132,20 @@ Profiles may declare logical resources using
 `{ id = "...", release = "..."?, digest = "<64 hex>"? }`. `verify_profile_resources()`
 in the adapter resolves selected profile resources from installed Lexphon metadata
 without calling `Lexphon data install` or downloading: it requires the installed
-identifier, checks `release` against metadata `release_tag`/`data_version`, and checks
-`digest` against `logical_sha256`/`asset_sha256`. Missing/mismatched selected resources
-raise `ResourceUnavailableError` before the public API call. Unselected profiles are
-validated structurally/semantically but are not executed or resolved. The runtime does
-not expose every possible package/backend version to this adapter; profiles only declare
-verified metadata fields and the report documents this limitation. No lexical or backend
-profile is promoted until its resources and cases are verified. `jsonschema` is
-development-only; runtime dependencies are unchanged.
-
+identifier, checks `release` exactly against metadata `release_tag`/`data_version`,
+checks `digest` exactly (lowercase 64 hex only) against `logical_sha256`/`asset_sha256`,
+requires the installed asset file to exist, and verifies its bytes against metadata
+`asset_sha256` when present. Missing/mismatched/corrupt selected resources raise
+`ResourceUnavailableError` with case ID, locale, profile and identity before the public
+API call. Unselected profiles are validated structurally/semantically but are not
+executed or resolved. Core profiles never access Lexphon metadata. Verified lexical
+profiles are `en-us-gold-expanded` (release `data-task-0027-v2`, asset digest
+`6693522bc11beb0054e8ed417987397a2e46ccda53c39bea6e58b2d519967cff`, selector
+`gold-expanded`, plus declared baseline `en-us:gold`), `en-gb-gold`, `de-de-gold`, and
+`fr-fr-gold`. Only `en-us-gold-expanded` currently has committed cases; the other
+profiles are verified declarations without reviewed cases. No lexical or backend
+profile is promoted with fabricated cases. `jsonschema` is development-only; runtime
+dependencies are unchanged.
 ## Validation
 
 ```sh
@@ -172,6 +181,7 @@ python -m pytest tests/test_conformance.py -q --conformance-locale es-es
 python -m pytest tests/test_conformance.py -q --conformance-locale spanish
 python -m pytest tests/test_conformance.py -q --conformance-development
 python -m pytest tests/test_conformance.py -q --conformance-profile core
+python -m pytest tests/test_conformance.py -q --conformance-profile en-us-gold-expanded --conformance-locale en-us
 ```
 
 `--conformance-locale` is repeatable and accepts canonical locales or declared aliases;
@@ -197,8 +207,9 @@ collection are unchanged; full `python -m pytest` retains its existing semantics
   exception type/message as `__cause__`; never swallowed.
 - Invalid corpus or empty/unknown pytest selection: collection/usage error, never an
   empty passing suite.
-- `unlived` illustrative predicates are not committed: see
-  `migrations/phase-1-inventory.md` and `pilot-v1.md` for the deferred review.
+- `unlived` exact word is covered by the verified `en-us-gold-expanded` profile; its
+  contextual case uses only the reviewed `contains = "lˈɪv"` predicate and rejects
+  `laɪv`, without inferring a full sentence output.
 
 ## Contribution and migration policy
 
@@ -217,9 +228,9 @@ collection are unchanged; full `python -m pytest` retains its existing semantics
 5. Do not promote failing/unverified cases or weaken expectations to pass. If a stable
    case exposes a runtime bug, keep it visible and fix/defer separately.
 6. Resource-dependent cases require a verified profile with explicit resource metadata
-   and CI provisioning; no hidden skips or collection-time downloads. AST output-literal
-   auditing is deferred until after the pilot and must be conservatively scoped with
-   reasoned exceptions if added.
+   and CI provisioning; no hidden skips or collection-time downloads. Conservative AST
+   output-literal auditing is available as `python -m conformance.tooling.audit_python_outputs`;
+   it remains report-only until reviewed scope decisions make it blocking.
 
 ## Packaging
 

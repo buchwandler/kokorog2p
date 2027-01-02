@@ -1,0 +1,15 @@
+#:schema ../../schemas/cases.taplo.schema.json
+
+[defaults]
+locale = "en-us"
+operation = "phonemize_prepared"
+resource_profile = "en-us-gold-expanded"
+
+[[test]]
+id = "en-us-unlived-context"
+input = "unlived in"
+predicates = [
+  { kind = "contains", value = "lˈɪv" },
+  { kind = "not_contains", value = "laɪv" },
+]
+note = "Narrowly justified contextual predicate from reviewed lexical-token scope; exact stress sequence supported without inferring full sentence output."

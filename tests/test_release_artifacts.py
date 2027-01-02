@@ -67,10 +67,22 @@ def _write_release_sdist(path: Path) -> None:
         "conformance/tooling/validate.py",
         "conformance/tooling/loader.py",
         "conformance/tooling/adapter.py",
+        "conformance/tooling/audit_python_outputs.py",
+        "conformance/cases/es-es/pilot.toml",
+        "conformance/cases/es-es/rules.toml",
+        "conformance/cases/en-us/lexical-baseline.toml",
+        "conformance/cases/en-us/regressions.toml",
+        "conformance/cases/it-it/rules.toml",
+        "conformance/cases/cs-cz/rules.toml",
         "conformance/migrations/phase-1-inventory.md",
         "conformance/migrations/pilot-v1.md",
         "conformance/migrations/phase-1-report.md",
+        "conformance/migrations/phase-2-inventory.md",
+        "conformance/migrations/phase-2-report.md",
         "tests/test_conformance.py",
+        "tests/test_conformance_adapter.py",
+        "tests/test_conformance_validation.py",
+        "tests/test_audit_python_outputs.py",
         "PKG-INFO",
     }
     with tarfile.open(path, "w:gz") as archive:
@@ -118,3 +130,47 @@ def test_wheel_gate_rejects_tooling_and_jsonschema_runtime_dependency(
             archive.writestr(name, content)
     with pytest.raises(SystemExit, match="jsonschema must remain"):
         check_wheel(wheel, require_release_version=True)
+
+
+def _rewrite_wheel_metadata(wheel: Path, suffix: str) -> None:
+    with zipfile.ZipFile(wheel) as archive:
+        members = {name: archive.read(name) for name in archive.namelist()}
+    metadata_name = next(name for name in members if name.endswith("METADATA"))
+    members[metadata_name] = (
+        members[metadata_name].decode("utf-8") + suffix
+    ).encode("utf-8")
+    with zipfile.ZipFile(wheel, "w") as archive:
+        for name, content in members.items():
+            archive.writestr(name, content)
+
+
+def test_wheel_gate_allows_dev_only_jsonschema_and_absent_dependency(
+    tmp_path: Path,
+) -> None:
+    wheel = tmp_path / "dev-only.whl"
+    _write_wheel(wheel)
+    _rewrite_wheel_metadata(
+        wheel, 'Requires-Dist: jsonschema>=4.0; extra == "dev"\n'
+    )
+    check_wheel(wheel, require_release_version=True)
+
+    absent = tmp_path / "absent.whl"
+    _write_wheel(absent)
+    check_wheel(absent, require_release_version=True)
+
+
+def test_wheel_gate_rejects_non_dev_marker_and_development_artifacts(
+    tmp_path: Path,
+) -> None:
+    wheel = tmp_path / "test-extra.whl"
+    _write_wheel(wheel)
+    _rewrite_wheel_metadata(
+        wheel, 'Requires-Dist: jsonschema>=4.0; extra == "test"\n'
+    )
+    with pytest.raises(SystemExit, match="jsonschema must remain"):
+        check_wheel(wheel, require_release_version=True)
+
+    pycache = tmp_path / "pycache.whl"
+    _write_wheel(pycache, "kokorog2p/__pycache__/module.cpython-313.pyc")
+    with pytest.raises(SystemExit, match="development artifacts"):
+        check_wheel(pycache, require_release_version=True)

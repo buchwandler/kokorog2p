@@ -391,6 +391,50 @@ def _validate_profiles(  # noqa: C901
                         f"{resource_field}.{key}: expected nonempty string, "
                         f"got {resource[key]!r}"
                     )
+                elif (
+                    key == "digest"
+                    and isinstance(resource[key], str)
+                    and (
+                        len(resource[key]) != 64
+                        or any(c not in "0123456789abcdef" for c in resource[key])
+                    )
+                ):
+                    errors.append(
+                        f"{resource_field}.{key}: expected 64 lowercase hexadecimal "
+                        f"characters, got {resource[key]!r}"
+                    )
+        if kind == "lexical":
+            if not resources:
+                errors.append(
+                    f"{field}.resources: lexical profile must declare its resources"
+                )
+            lexicons = options.get("lexicons")
+            if not isinstance(lexicons, list) or not lexicons:
+                errors.append(
+                    f"{field}.options.lexicons: lexical profile must declare its "
+                    f"public lexicon selectors"
+                )
+            else:
+                resource_names = {
+                    item.get("id")
+                    for item in resources
+                    if isinstance(item, dict) and isinstance(item.get("id"), str)
+                }
+                resource_short_names = {
+                    item.split(":", 1)[1] if ":" in item else item
+                    for item in resource_names
+                }
+                for selector in lexicons:
+                    if (
+                        isinstance(selector, str)
+                        and selector not in resource_names
+                        and selector not in resource_short_names
+                    ):
+                        errors.append(
+                            f"{field}.options.lexicons: selector {selector!r} does "
+                            f"not correspond to declared resources "
+                            f"{sorted(resource_names)!r}"
+                        )
         if kind == "core":
             restrictions = {
                 "resources": ([], resources),
@@ -607,6 +651,22 @@ def _validate_case_semantics(  # noqa: C901
     else:
         resolved_profile = profile_name
         profile_definition = profiles[profile_name]
+        if isinstance(case_locale, str) and case_locale in locales:
+            resources = profile_definition.get("resources", [])
+            if isinstance(resources, list):
+                for resource in resources:
+                    if not isinstance(resource, Mapping):
+                        continue
+                    resource_id = resource.get("id")
+                    if isinstance(resource_id, str) and ":" in resource_id:
+                        resource_locale = resource_id.split(":", 1)[0]
+                        if resource_locale != case_locale:
+                            case_errors.append(
+                                f"{case_source} resource_profile {profile_name!r}: "
+                                f"resource {resource_id!r} belongs to locale "
+                                f"{resource_locale!r}, incompatible with case locale "
+                                f"{case_locale!r}"
+                            )
 
     config_value = effective.get("config", {})
     if not isinstance(config_value, dict):

@@ -297,8 +297,14 @@ def test_missing_selected_resource_fails_clearly(
 
 
 def test_resource_release_and_digest_mismatches_fail_clearly(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
+    import hashlib
+
+    asset = tmp_path / "asset.g2lex"
+    asset.write_bytes(b"installed-asset")
+    asset_digest = hashlib.sha256(asset.read_bytes()).hexdigest()
+
     class FakeStore:
         def metadata(self, resource_id: str) -> dict[str, str]:
             assert resource_id == "en-us:gold"
@@ -306,8 +312,12 @@ def test_resource_release_and_digest_mismatches_fail_clearly(
                 "release_tag": "2026.12.20",
                 "data_version": "2026.12.20",
                 "logical_sha256": "a" * 64,
-                "asset_sha256": "b" * 64,
+                "asset_sha256": asset_digest,
             }
+
+        def path(self, resource_id: str) -> Path:
+            assert resource_id == "en-us:gold"
+            return asset
 
     import lexphon
 
@@ -337,6 +347,17 @@ def test_resource_release_and_digest_mismatches_fail_clearly(
     )
     with pytest.raises(ResourceUnavailableError, match="digest"):
         verify_profile_resources(wrong_digest, "lexical")
+    wrong_digest_type = MappingProxyType(
+        {"resources": (MappingProxyType({"id": "en-us:gold", "digest": "A" * 64}),)}
+    )
+    with pytest.raises(TypeError, match="64 lowercase hexadecimal"):
+        verify_profile_resources(wrong_digest_type, "lexical")
+    asset.unlink()
+    with pytest.raises(ResourceUnavailableError, match="bytes are missing"):
+        verify_profile_resources(profile, "lexical")
+    asset.write_bytes(b"corrupted-asset")
+    with pytest.raises(ResourceUnavailableError, match="bytes are corrupt"):
+        verify_profile_resources(profile, "lexical")
 
 
 def test_execution_is_independent_of_case_order(
@@ -413,5 +434,5 @@ def test_pytest_locale_alias_and_profile_selectors_execute_stable_core() -> None
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "27 passed" in result.stdout
-    assert "es-basic-hola" in result.stdout or "27 passed" in result.stdout
+    assert "49 passed" in result.stdout
+    assert "es-basic-hola" in result.stdout or "49 passed" in result.stdout

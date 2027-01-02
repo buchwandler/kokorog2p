@@ -107,10 +107,15 @@ def test_committed_corpus_validates_with_expected_counts_and_immutability() -> N
     report = validate_corpus()
     assert report.errors == ()
     assert report.gaps == ()
-    assert report.case_count == 27
-    assert report.by_locale == {"es-es": 27}
-    assert report.by_maturity == {"stable": 27}
-    assert report.by_profile == {"core": 27}
+    assert report.case_count == 99
+    assert report.by_locale == {
+        "cs-cz": 16,
+        "en-us": 2,
+        "es-es": 49,
+        "it-it": 32,
+    }
+    assert report.by_maturity == {"stable": 99}
+    assert report.by_profile == {"core": 97, "en-us-gold-expanded": 2}
     record = next(record for record in report.records if record.id == "es-basic-hola")
     assert record.values["outputs"] == ("ola",)
     assert record.profile == "core"
@@ -634,7 +639,7 @@ print(report.case_count)
         check=False,
     )
     assert result.returncode == 0, result.stderr
-    assert result.stdout.strip() == "27"
+    assert result.stdout.strip() == "99"
 
 
 def test_select_records_rejects_empty_profile_selector() -> None:
