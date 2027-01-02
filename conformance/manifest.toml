@@ -1,0 +1,195 @@
+schema_version = 1
+case_version = 1
+
+[locale_aliases]
+en = "en-us"
+eng = "en-us"
+english = "en-us"
+gb = "en-gb"
+british = "en-gb"
+de = "de-de"
+deu = "de-de"
+german = "de-de"
+fr = "fr-fr"
+fra = "fr-fr"
+french = "fr-fr"
+es = "es-es"
+spa = "es-es"
+spanish = "es-es"
+it = "it-it"
+ita = "it-it"
+italian = "it-it"
+pt = "pt-br"
+por = "pt-br"
+portuguese = "pt-br"
+cs = "cs-cz"
+ces = "cs-cz"
+czech = "cs-cz"
+vi = "vi-vn"
+vie = "vi-vn"
+vietnamese = "vi-vn"
+ko = "ko-kr"
+kor = "ko-kr"
+korean = "ko-kr"
+heb = "he"
+hebrew = "he"
+cmn = "zh"
+chinese = "zh"
+ja = "ja-jp"
+jpn = "ja-jp"
+japanese = "ja-jp"
+ara = "ar"
+arabic = "ar"
+msa = "ar"
+sv = "sv-se"
+swe = "sv-se"
+swedish = "sv-se"
+th = "th-th"
+tha = "th-th"
+thai = "th-th"
+ru = "ru-ru"
+rus = "ru-ru"
+russian = "ru-ru"
+kaz = "kk"
+kazakh = "kk"
+hi = "hi-in"
+hin = "hi-in"
+hindi = "hi-in"
+
+[resource_profiles.core]
+kind = "core"
+description = "Offline native KokoroG2P with no external assets, optional providers, or implicit fallback."
+backend = "kokorog2p"
+resources = []
+
+[resource_profiles.core.options]
+lexicons = []
+backend = "kokorog2p"
+use_espeak_fallback = false
+use_goruut_fallback = false
+use_spacy = false
+use_cli = false
+use_normalizer_rules = true
+strict_stress = false
+return_ids = false
+return_phonemes = true
+
+[locales.ar]
+maturity = "planned"
+required_files = []
+optional_files = []
+required_ids = []
+
+[locales.cs-cz]
+maturity = "planned"
+required_files = []
+optional_files = []
+required_ids = []
+
+[locales.de-de]
+maturity = "planned"
+required_files = []
+optional_files = []
+required_ids = []
+
+[locales.en-gb]
+maturity = "planned"
+required_files = []
+optional_files = []
+required_ids = []
+
+[locales.en-us]
+maturity = "planned"
+required_files = []
+optional_files = []
+required_ids = []
+
+[locales.es-es]
+maturity = "stable"
+required_files = ["cases/es-es/pilot.toml"]
+optional_files = []
+required_ids = ["es-basic-hola", "es-basic-casa", "es-basic-perro", "es-basic-gato", "es-vowel-papa", "es-vowel-piso", "es-vowel-uva", "es-palatal-nino", "es-palatal-llama", "es-palatal-chico", "es-palatal-leche", "es-jota-joven", "es-jota-gente", "es-jota-giro", "es-theta-zapato", "es-theta-azul", "es-theta-cielo", "es-theta-cena", "es-r-caro", "es-r-carro", "es-r-rosa", "es-qu-gu-queso", "es-qu-gu-quien", "es-qu-gu-guerra", "es-qu-gu-guiso", "es-punct-question-comma", "es-sentence-buenos-dias"]
+
+[locales.fr-fr]
+maturity = "planned"
+required_files = []
+optional_files = []
+required_ids = []
+
+[locales.he]
+maturity = "planned"
+required_files = []
+optional_files = []
+required_ids = []
+
+[locales.hi-in]
+maturity = "planned"
+required_files = []
+optional_files = []
+required_ids = []
+
+[locales.it-it]
+maturity = "planned"
+required_files = []
+optional_files = []
+required_ids = []
+
+[locales.ja-jp]
+maturity = "planned"
+required_files = []
+optional_files = []
+required_ids = []
+
+[locales.kk]
+maturity = "planned"
+required_files = []
+optional_files = []
+required_ids = []
+
+[locales.ko-kr]
+maturity = "planned"
+required_files = []
+optional_files = []
+required_ids = []
+
+[locales.pt-br]
+maturity = "planned"
+required_files = []
+optional_files = []
+required_ids = []
+
+[locales.pt-pt]
+maturity = "planned"
+required_files = []
+optional_files = []
+required_ids = []
+
+[locales.ru-ru]
+maturity = "planned"
+required_files = []
+optional_files = []
+required_ids = []
+
+[locales.sv-se]
+maturity = "planned"
+required_files = []
+optional_files = []
+required_ids = []
+
+[locales.th-th]
+maturity = "planned"
+required_files = []
+optional_files = []
+required_ids = []
+
+[locales.vi-vn]
+maturity = "planned"
+required_files = []
+optional_files = []
+required_ids = []
+
+[locales.zh]
+maturity = "planned"
+required_files = []
+optional_files = []
+required_ids = []
